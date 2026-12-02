@@ -1,0 +1,240 @@
+// Owner-only API. Every route sits behind requireOwner, which re-checks the role in the database.
+const express = require("express");
+const crypto = require("node:crypto");
+const fs = require("node:fs");
+const path = require("node:path");
+const { db, UPLOAD_DIR, SETTING_DEFAULTS, getSettings } = require("./db");
+const { requireOwner } = require("./auth");
+const C = require("./content");
+
+const router = express.Router();
+router.use(requireOwner);
+const now = () => new Date().toISOString().replace("T", " ").slice(0, 19);
+const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
+const idOf = req => { const n = Number(req.params.id); return Number.isInteger(n) ? n : -1; };
+
+function uniqueSlug(table, base, excludeId = 0) {
+  const root = base || "item";
+  let slug = root, n = 2;
+  const taken = s => db.prepare(`SELECT id FROM ${table} WHERE slug = ? AND id != ?`).get(s, excludeId);
+  while (taken(slug) || (table === "pages" && C.RESERVED_SLUGS.has(slug))) slug = `${root.slice(0, 55)}-${n++}`;
+  return slug;
+}
+const missingImages = images => images.filter(i => !db.prepare("SELECT 1 FROM media WHERE filename = ?").get(i.replace("/uploads/", "")));
+
+// ---------- Overview ----------
+router.get("/summary", (req, res) => {
+  const c = sql => db.prepare(sql).get().c;
+  res.json({
+    counts: {
+      productsPublished: c("SELECT COUNT(*) c FROM products WHERE status='published'"),
+      productsDraft: c("SELECT COUNT(*) c FROM products WHERE status='draft'"),
+      pagesPublished: c("SELECT COUNT(*) c FROM pages WHERE status='published'"),
+      pagesDraft: c("SELECT COUNT(*) c FROM pages WHERE status='draft'"),
+      customers: c("SELECT COUNT(*) c FROM users WHERE role='customer'"),
+      enquiriesNew: c("SELECT COUNT(*) c FROM enquiries WHERE status='new'"),
+      enquiriesTotal: c("SELECT COUNT(*) c FROM enquiries"),
+      media: c("SELECT COUNT(*) c FROM media")
+    },
+    recentEnquiries: db.prepare("SELECT id,name,email,topic,message,status,created_at FROM enquiries ORDER BY id DESC LIMIT 5").all(),
+    recentProducts: db.prepare("SELECT id,name,category,status,updated_at FROM products ORDER BY updated_at DESC, id DESC LIMIT 5").all()
+  });
+});
+
+// ---------- Products / designs ----------
+const getProduct = id => C.productFromRow(db.prepare("SELECT * FROM products WHERE id = ?").get(id));
+router.get("/products", (req, res) => res.json({ products: db.prepare("SELECT * FROM products ORDER BY updated_at DESC, id DESC").all().map(C.productFromRow) }));
+router.get("/products/:id", (req, res) => { const p = getProduct(idOf(req)); p ? res.json({ product: p }) : bad(res, "Design not found.", 404); });
+
+router.post("/products", (req, res) => {
+  const { value: v, error } = C.cleanProduct(req.body);
+  if (error) return bad(res, error);
+  if (missingImages(v.images).length) return bad(res, "One of the images is not in the Media Library.");
+  if (v.slug && db.prepare("SELECT 1 FROM products WHERE slug = ?").get(v.slug)) return bad(res, "That web address is already used by another product.", 409);
+  const slug = v.slug || uniqueSlug("products", C.slugify(v.name));
+  const r = db.prepare(`INSERT INTO products (slug,name,category,model,summary,description,status,price_mode,price_aud,colour,images_json,materials_json,specs_json,components_json)
+    VALUES (?,?,?,?,?,?,'draft',?,?,?,?,?,?,?)`).run(slug, v.name, v.category, v.model, v.summary, v.description, v.priceMode, v.priceAud, v.colour,
+    JSON.stringify(v.images), JSON.stringify(v.materials), JSON.stringify(v.specs), JSON.stringify(v.components));
+  res.status(201).json({ product: getProduct(r.lastInsertRowid), message: "Draft saved." });
+});
+
+router.put("/products/:id", (req, res) => {
+  const id = idOf(req), cur = getProduct(id);
+  if (!cur) return bad(res, "Design not found.", 404);
+  const { value: v, error } = C.cleanProduct(req.body);
+  if (error) return bad(res, error);
+  if (missingImages(v.images).length) return bad(res, "One of the images is not in the Media Library.");
+  let slug = v.slug || cur.slug;
+  if (db.prepare("SELECT 1 FROM products WHERE slug = ? AND id != ?").get(slug, id)) return bad(res, "That web address is already used by another product.", 409);
+  if (cur.status === "published") {
+    const problems = C.productPublishProblems({ name: v.name, category: v.category, price_mode: v.priceMode, price_aud: v.priceAud });
+    if (problems.length) return bad(res, `A published product needs ${problems.join(" and ")}. Unpublish it first if it is not ready.`);
+  }
+  db.prepare(`UPDATE products SET slug=?,name=?,category=?,model=?,summary=?,description=?,price_mode=?,price_aud=?,colour=?,images_json=?,materials_json=?,specs_json=?,components_json=?,updated_at=? WHERE id=?`)
+    .run(slug, v.name, v.category, v.model, v.summary, v.description, v.priceMode, v.priceAud, v.colour,
+      JSON.stringify(v.images), JSON.stringify(v.materials), JSON.stringify(v.specs), JSON.stringify(v.components), now(), id);
+  res.json({ product: getProduct(id), message: cur.status === "published" ? "Saved. The public website has been updated." : "Draft saved." });
+});
+
+router.patch("/products/:id/price", (req, res) => {
+  const id = idOf(req), cur = getProduct(id);
+  if (!cur) return bad(res, "Design not found.", 404);
+  const { value: v, error } = C.cleanProduct({ ...cur, priceMode: req.body.priceMode, priceAud: req.body.priceAud });
+  if (error) return bad(res, error);
+  if (cur.status === "published" && C.productPublishProblems({ name: v.name, category: v.category, price_mode: v.priceMode, price_aud: v.priceAud }).length) return bad(res, "Enter a price, or choose Coming soon / Price on application.");
+  db.prepare("UPDATE products SET price_mode=?, price_aud=?, updated_at=? WHERE id=?").run(v.priceMode, v.priceAud, now(), id);
+  res.json({ product: getProduct(id), message: "Price updated." });
+});
+
+router.post("/products/:id/publish", (req, res) => {
+  const id = idOf(req), p = db.prepare("SELECT * FROM products WHERE id = ?").get(id);
+  if (!p) return bad(res, "Design not found.", 404);
+  const problems = C.productPublishProblems(p);
+  if (problems.length) return bad(res, `Before publishing, add ${problems.join(" and ")}.`);
+  db.prepare("UPDATE products SET status='published', published_at=COALESCE(published_at,?), updated_at=? WHERE id=?").run(now(), now(), id);
+  res.json({ product: getProduct(id), message: "Published. It is now live on the website." });
+});
+router.post("/products/:id/unpublish", (req, res) => {
+  const id = idOf(req);
+  if (!getProduct(id)) return bad(res, "Design not found.", 404);
+  db.prepare("UPDATE products SET status='draft', updated_at=? WHERE id=?").run(now(), id);
+  res.json({ product: getProduct(id), message: "Unpublished. It is now private." });
+});
+router.post("/products/:id/duplicate", (req, res) => {
+  const p = getProduct(idOf(req));
+  if (!p) return bad(res, "Design not found.", 404);
+  const name = `${p.name} (copy)`.slice(0, 120);
+  const r = db.prepare(`INSERT INTO products (slug,name,category,model,summary,description,status,price_mode,price_aud,colour,images_json,materials_json,specs_json,components_json)
+    VALUES (?,?,?,?,?,?,'draft',?,?,?,?,?,?,?)`).run(uniqueSlug("products", C.slugify(name)), name, p.category, p.model, p.summary, p.description, p.priceMode, p.priceAud, p.colour,
+    JSON.stringify(p.images), JSON.stringify(p.materials), JSON.stringify(p.specs), JSON.stringify(p.components));
+  res.status(201).json({ product: getProduct(r.lastInsertRowid), message: "Duplicated as a private draft." });
+});
+router.delete("/products/:id", (req, res) => {
+  const r = db.prepare("DELETE FROM products WHERE id = ?").run(idOf(req));
+  r.changes ? res.json({ message: "Design deleted." }) : bad(res, "Design not found.", 404);
+});
+
+// ---------- Pages ----------
+const getPage = id => C.pageFromRow(db.prepare("SELECT * FROM pages WHERE id = ?").get(id));
+router.get("/pages", (req, res) => res.json({ pages: db.prepare("SELECT * FROM pages ORDER BY updated_at DESC, id DESC").all().map(C.pageFromRow) }));
+router.get("/pages/:id", (req, res) => { const p = getPage(idOf(req)); p ? res.json({ page: p }) : bad(res, "Page not found.", 404); });
+
+router.post("/pages", (req, res) => {
+  const body = { ...req.body };
+  if (!String(body.slug || "").trim()) body.slug = uniqueSlug("pages", C.slugify(body.title));
+  const { value: v, error } = C.cleanPage(body);
+  if (error) return bad(res, error);
+  if (db.prepare("SELECT 1 FROM pages WHERE slug = ?").get(v.slug)) return bad(res, "Another page already uses that address.", 409);
+  const r = db.prepare("INSERT INTO pages (slug,title,layout,blocks_json,status,nav_location,nav_label,nav_order) VALUES (?,?,?,?, 'draft',?,?,?)")
+    .run(v.slug, v.title, v.layout, JSON.stringify(v.blocks), v.navLocation, v.navLabel, v.navOrder);
+  res.status(201).json({ page: getPage(r.lastInsertRowid), message: "Draft saved." });
+});
+router.put("/pages/:id", (req, res) => {
+  const id = idOf(req), cur = getPage(id);
+  if (!cur) return bad(res, "Page not found.", 404);
+  const { value: v, error } = C.cleanPage({ ...req.body, slug: req.body.slug || cur.slug });
+  if (error) return bad(res, error);
+  if (db.prepare("SELECT 1 FROM pages WHERE slug = ? AND id != ?").get(v.slug, id)) return bad(res, "Another page already uses that address.", 409);
+  db.prepare("UPDATE pages SET slug=?,title=?,layout=?,blocks_json=?,nav_location=?,nav_label=?,nav_order=?,updated_at=? WHERE id=?")
+    .run(v.slug, v.title, v.layout, JSON.stringify(v.blocks), v.navLocation, v.navLabel, v.navOrder, now(), id);
+  res.json({ page: getPage(id), message: cur.status === "published" ? "Saved. The public website has been updated." : "Draft saved." });
+});
+router.post("/pages/:id/publish", (req, res) => {
+  const id = idOf(req);
+  if (!getPage(id)) return bad(res, "Page not found.", 404);
+  db.prepare("UPDATE pages SET status='published', published_at=COALESCE(published_at,?), updated_at=? WHERE id=?").run(now(), now(), id);
+  res.json({ page: getPage(id), message: "Published. The page is now live." });
+});
+router.post("/pages/:id/unpublish", (req, res) => {
+  const id = idOf(req);
+  if (!getPage(id)) return bad(res, "Page not found.", 404);
+  db.prepare("UPDATE pages SET status='draft', updated_at=? WHERE id=?").run(now(), id);
+  res.json({ page: getPage(id), message: "Unpublished. The page is now private." });
+});
+router.post("/pages/:id/duplicate", (req, res) => {
+  const p = getPage(idOf(req));
+  if (!p) return bad(res, "Page not found.", 404);
+  const title = `${p.title} (copy)`.slice(0, 120);
+  const r = db.prepare("INSERT INTO pages (slug,title,layout,blocks_json,status,nav_location,nav_label,nav_order) VALUES (?,?,?,?, 'draft','none',?,?)")
+    .run(uniqueSlug("pages", C.slugify(title)), title, p.layout, JSON.stringify(p.blocks), p.navLabel, p.navOrder);
+  res.status(201).json({ page: getPage(r.lastInsertRowid), message: "Duplicated as a private draft." });
+});
+router.delete("/pages/:id", (req, res) => {
+  const r = db.prepare("DELETE FROM pages WHERE id = ?").run(idOf(req));
+  r.changes ? res.json({ message: "Page deleted." }) : bad(res, "Page not found.", 404);
+});
+
+// ---------- Media library (images only; type is verified from the file's own bytes) ----------
+const detectImage = b => {
+  if (b.length > 12 && b[0] === 0x89 && b.toString("ascii", 1, 4) === "PNG") return { ext: "png", mime: "image/png" };
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return { ext: "jpg", mime: "image/jpeg" };
+  if (b.length > 6 && b.toString("ascii", 0, 4) === "GIF8") return { ext: "gif", mime: "image/gif" };
+  if (b.length > 12 && b.toString("ascii", 0, 4) === "RIFF" && b.toString("ascii", 8, 12) === "WEBP") return { ext: "webp", mime: "image/webp" };
+  return null;
+};
+const usageMap = () => {
+  const texts = [...db.prepare("SELECT name, images_json j FROM products").all().map(r => ({ label: `Product: ${r.name}`, j: r.j })),
+    ...db.prepare("SELECT title name, blocks_json j FROM pages").all().map(r => ({ label: `Page: ${r.name}`, j: r.j }))];
+  return f => texts.filter(t => t.j.includes(f)).map(t => t.label);
+};
+router.get("/media", (req, res) => {
+  const used = usageMap();
+  res.json({ media: db.prepare("SELECT * FROM media ORDER BY id DESC").all().map(m => ({ id: m.id, url: `/uploads/${m.filename}`, name: m.original_name, size: m.size, createdAt: m.created_at, usedBy: used(m.filename) })) });
+});
+router.post("/media", express.raw({ type: () => true, limit: "8mb" }), (req, res) => {
+  const buf = req.body;
+  if (!Buffer.isBuffer(buf) || !buf.length) return bad(res, "No file received.");
+  const kind = detectImage(buf);
+  if (!kind) return bad(res, "Only PNG, JPG, GIF or WebP images can be uploaded.");
+  let original = "image";
+  try { original = decodeURIComponent(req.get("X-Filename") || "image"); } catch { /* keep default */ }
+  original = path.basename(original).replace(/[^\w.\- ]+/g, "_").slice(0, 100) || "image";
+  const filename = `${crypto.randomBytes(16).toString("hex")}.${kind.ext}`;
+  fs.writeFileSync(path.join(UPLOAD_DIR, filename), buf, { flag: "wx" });
+  const r = db.prepare("INSERT INTO media (filename,original_name,mime,size) VALUES (?,?,?,?)").run(filename, original, kind.mime, buf.length);
+  res.status(201).json({ media: { id: Number(r.lastInsertRowid), url: `/uploads/${filename}`, name: original, size: buf.length, usedBy: [] }, message: "Uploaded." });
+});
+router.delete("/media/:id", (req, res) => {
+  const m = db.prepare("SELECT * FROM media WHERE id = ?").get(idOf(req));
+  if (!m) return bad(res, "File not found.", 404);
+  const used = usageMap()(m.filename);
+  if (used.length) return bad(res, `This image is still used by: ${used.join(", ")}. Remove it from there first.`, 409);
+  db.prepare("DELETE FROM media WHERE id = ?").run(m.id);
+  try { fs.unlinkSync(path.join(UPLOAD_DIR, m.filename)); } catch { /* already gone */ }
+  res.json({ message: "Image deleted." });
+});
+
+// ---------- Customer accounts (read + delete customers only; roles can never be changed here) ----------
+router.get("/users", (req, res) => res.json({ users: db.prepare(`SELECT u.id,u.name,u.email,u.role,u.created_at,
+  (SELECT COUNT(*) FROM enquiries e WHERE e.user_id=u.id) enquiries, (SELECT COUNT(*) FROM configurations c WHERE c.user_id=u.id) configurations
+  FROM users u ORDER BY u.role='owner' DESC, u.id DESC`).all() }));
+router.delete("/users/:id", (req, res) => {
+  const u = db.prepare("SELECT id,role FROM users WHERE id = ?").get(idOf(req));
+  if (!u) return bad(res, "Account not found.", 404);
+  if (u.role !== "customer") return bad(res, "Owner accounts cannot be deleted here.", 403);
+  db.prepare("DELETE FROM users WHERE id = ?").run(u.id);
+  res.json({ message: "Customer account deleted." });
+});
+
+// ---------- Enquiries ----------
+router.get("/enquiries", (req, res) => res.json({ enquiries: db.prepare("SELECT * FROM enquiries ORDER BY id DESC LIMIT 500").all() }));
+router.patch("/enquiries/:id", (req, res) => {
+  const status = req.body.status === "handled" ? "handled" : "new";
+  const r = db.prepare("UPDATE enquiries SET status=? WHERE id=?").run(status, idOf(req));
+  r.changes ? res.json({ message: status === "handled" ? "Marked as handled." : "Marked as new." }) : bad(res, "Enquiry not found.", 404);
+});
+router.delete("/enquiries/:id", (req, res) => {
+  const r = db.prepare("DELETE FROM enquiries WHERE id = ?").run(idOf(req));
+  r.changes ? res.json({ message: "Enquiry deleted." }) : bad(res, "Enquiry not found.", 404);
+});
+
+// ---------- Website settings ----------
+const LIMITS = { slogan: 120, hero_text: 600, footer_blurb: 300, contact_email: 254, contact_phone: 40, announcement: 200 };
+router.get("/settings", (req, res) => res.json({ settings: getSettings() }));
+router.put("/settings", (req, res) => {
+  const up = db.prepare("INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value");
+  for (const k of Object.keys(SETTING_DEFAULTS)) if (k in (req.body || {})) up.run(k, C.str(req.body[k], LIMITS[k]));
+  res.json({ settings: getSettings(), message: "Settings saved." });
+});
+
+module.exports = router;

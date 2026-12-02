@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>DarZ Management System</title>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="side" id="side">
+      <a class="side-brand" href="/admin/#overview"><span class="mark"><span>DZ</span></span><span><b>DarZ</b><small>Management system</small></span></a>
+      <nav id="sideNav" aria-label="Owner sections"></nav>
+      <div class="side-foot"><div id="whoami"></div><a href="/" target="_blank" rel="noopener">View website ↗</a><button id="signOut" class="link-btn">Sign out</button></div>
+    </aside>
+    <main class="main" id="main" tabindex="-1"><div class="loading">Loading…</div></main>
+  </div>
+  <div id="toasts" aria-live="polite"></div>
+  <dialog id="dlg"></dialog>
+  <script src="/js/render.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/admin/admin.js"></script>
+</body>
+</html>

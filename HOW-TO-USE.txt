@@ -1,0 +1,82 @@
+DARZ WEBSITE — HOW TO USE
+=========================
+
+WHY YOU SAW "FAILED TO FETCH"
+-----------------------------
+Accounts live on the DarZ server, not in the web page. If you double-click index.html,
+or the server isn't running, the page has nothing to talk to and the browser says
+"Failed to fetch". Always start the server (below) and open http://localhost:3000.
+The site now tells you this plainly instead of showing a vague error.
+
+STARTING THE WEBSITE (first time)
+---------------------------------
+1. Install Node.js (the "LTS" version) from https://nodejs.org  — one time only.
+2. Unzip this folder somewhere permanent (e.g. Documents).
+3. Double-click:
+     Windows:  "Start DarZ (Windows).bat"
+     Mac:      "Start DarZ (Mac).command"
+        (If Mac blocks it: right-click > Open. If it still won't run, open Terminal,
+         type  bash  then drag the file in, and press Enter.)
+   The first start installs what it needs (about a minute), then opens your browser.
+   Keep the black window open while you use the site. Closing it stops the site.
+
+CREATING YOUR OWNER ACCOUNT (first time only)
+---------------------------------------------
+4. A banner at the top of the site says "First-time setup" (or open
+   http://localhost:3000/setup). Enter your name, email and a strong password
+   (12+ characters). This is the ONLY owner account. Setup only works on the
+   computer running the server, and only while no owner exists.
+5. You'll land in the owner panel. Next time: click "My DarZ", sign in, then
+   "Owner panel" (or go to http://localhost:3000/admin).
+
+I ALREADY HAVE ACCOUNTS FROM THE OLD VERSION
+--------------------------------------------
+Copy your old project's "data" folder into this folder (replace the empty one) BEFORE
+starting. Your customers, enquiries and saved configurations carry over; their
+passwords keep working. To make an existing account the owner instead of creating a
+new one, open a terminal in this folder and run:
+     node scripts/make-owner.js your@email.com
+Then sign out and back in.
+
+USING THE OWNER PANEL (http://localhost:3000/admin)
+---------------------------------------------------
+Overview ......... Totals, recent designs and enquiries.
+Design Studio .... Pick what you're designing (vehicle, ute, SUV, car, engine, bull bar,
+                   wheels, suspension, interior, accessory, blank). Tabs: Basics, Images,
+                   Materials, Specifications, Components, Pricing & colour. The preview on
+                   the right is the real product page and updates as you type.
+                   - Save draft: private, only you can see it.
+                   - Publish: it appears on the website with its own page
+                     (/products/its-name) and in its category.
+                   - Editing something already published updates the live site when you
+                     press "Save changes". Unpublish makes it private again.
+Product Manager .. All designs in one list: change prices quickly, publish/unpublish,
+                   duplicate, delete.
+Page Manager ..... Build any page from blocks (heading, paragraph, image, button, product
+                   list, specifications, divider). Choose a layout and whether it appears
+                   in the top menu, footer, both or neither. Publish to make it live at
+                   /its-address.
+Media Library .... Upload images (PNG/JPG/GIF/WebP, up to 8 MB). An image in use can't
+                   be deleted until it's removed from where it's used.
+Customer Accounts  See who has registered; delete a customer if needed.
+Customer Enquiries Messages from the contact form and product pages; mark handled, reply.
+Website Settings . Slogan, home intro, footer text, contact details, announcement banner.
+Every delete asks you to confirm first.
+
+BACKUPS (important)
+-------------------
+Everything you create is in the "data" folder (database + uploaded images). Copy that
+folder somewhere safe regularly. Restoring = putting it back before starting.
+
+CHECKING IT WORKS
+-----------------
+In a terminal in this folder:  npm test
+This starts a temporary copy of the site and checks registration, sign-in, owner-only
+protection, products, pages, uploads and restart persistence (it never touches your data).
+
+PUTTING IT ON THE INTERNET LATER
+--------------------------------
+Needs a host that runs Node.js with HTTPS. Set these in the host's settings:
+NODE_ENV=production, SESSION_SECRET (32+ random characters), TRUST_PROXY=true,
+and OWNER_EMAIL / OWNER_PASSWORD (creates the owner on first start). Keep the "data"
+folder on persistent storage and back it up.

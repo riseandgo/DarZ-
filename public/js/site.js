@@ -1,0 +1,175 @@
+// DarZ public website: routing, navigation, accounts, products and custom pages.
+(() => {
+  const { esc } = DarZ;
+  const $ = (s, root = document) => root.querySelector(s);
+  const app = $("#app");
+  const S = DarZStatic;
+  let setupOpen = false, me = null, site = null, serverDown = false, renderToken = 0;
+  const DEFAULT_SITE = { settings: { slogan: "So smooth you can see the starz", heroText: "", footerBlurb: "An Australian automotive venture exploring rugged, reliable and configurable 4x4 vehicles.", contactEmail: "", contactPhone: "", announcement: "" }, nav: { main: [], footer: [] }, categories: [] };
+
+  const go = (href, replace) => { history[replace ? "replaceState" : "pushState"](null, "", href); render(); };
+  DarZ.go = go;
+  document.addEventListener("click", e => {
+    const a = e.target.closest("a[href]");
+    if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target) return;
+    const h = a.getAttribute("href");
+    if (!h.startsWith("/") || h.startsWith("//") || /^\/(admin|api|uploads)(\/|$)/.test(h)) return;
+    e.preventDefault(); go(h);
+  });
+  window.addEventListener("popstate", render);
+
+  async function loadMe() { try { me = (await api("/api/auth/me")).user; } catch { me = null; } }
+  async function loadSite() {
+    try { site = await api("/api/site"); serverDown = false; }
+    catch (e) { site = site || DEFAULT_SITE; serverDown = e.status === undefined; }
+  }
+
+  // ---------- Header / footer ----------
+  function renderChrome() {
+    const s = (site || DEFAULT_SITE), st = s.settings;
+    const ban = $("#banner");
+    const msg = serverDown ? "The DarZ server can't be reached right now, so accounts, products and enquiries are unavailable. See HOW-TO-USE.txt to start it." : st.announcement;
+    ban.textContent = msg || ""; ban.classList.toggle("hidden", !msg); ban.classList.toggle("banner-warn", serverDown);
+    if (!msg && setupOpen && !me) { ban.innerHTML = 'Welcome! Create your owner account to start managing DarZ: <a href="/setup" style="color:#fff;text-decoration:underline">First-time setup</a>'; ban.classList.remove("hidden"); }
+    document.querySelectorAll(".brand-tag").forEach(t => t.textContent = st.slogan);
+    const links = [["/", "Home"], ["/vehicles", "Vehicles"]];
+    if (s.categories.length) links.push(["/products", "Products"]);
+    links.push(["/configure", "Configure"], ["/about", "Our approach"], ["/contact", "Contact"], ["/support", "Support"], ...s.nav.main.map(l => [l.href, l.label]));
+    $("#mainNav").innerHTML = links.map(([h, l]) => `<a href="${esc(h)}">${esc(l)}</a>`).join("");
+    $("#navActions").innerHTML = (me?.role === "owner" ? `<a class="btn btn-small" href="/admin">Owner panel</a>` : "") +
+      `<a class="btn btn-small btn-dark" href="/account">${me ? esc(me.name.split(" ")[0]) : "My DarZ"}</a>` + (me?.role === "owner" ? "" : `<a class="btn btn-small" href="/configure">Explore options <span aria-hidden="true">↗</span></a>`);
+    $("#footerLinks").innerHTML = `<h3 style="font-size:18px">Explore</h3><a href="/vehicles">Vehicle concept</a>${s.categories.length ? `<a href="/products">All products</a>` : ""}<a href="/configure">Configuration studio</a><a href="/about">Our approach</a>${s.nav.footer.map(l => `<a href="${esc(l.href)}">${esc(l.label)}</a>`).join("")}`;
+    $("#footerCats").innerHTML = `<h3 style="font-size:18px">Get in touch</h3><a href="/contact">General enquiries</a><a href="/support">Customer support</a><a href="/account">Customer account</a>${st.contactEmail ? `<a href="mailto:${esc(st.contactEmail)}">${esc(st.contactEmail)}</a>` : ""}${st.contactPhone ? `<a href="tel:${esc(st.contactPhone.replace(/[^\d+]/g, ""))}">${esc(st.contactPhone)}</a>` : ""}${s.categories.length ? `<h3 style="font-size:18px;margin-top:22px">Products</h3>${s.categories.map(c => `<a href="/products?category=${esc(c.slug)}">${esc(c.name)}</a>`).join("")}` : ""}`;
+    $("#footerBlurb").textContent = st.footerBlurb;
+  }
+  function markNav(path) {
+    document.querySelectorAll(".nav-links a").forEach(a => { const p = a.getAttribute("href"); (p === path || (p !== "/" && path.startsWith(p + "/"))) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
+  }
+
+  // ---------- Pages ----------
+  const notice = (title, body, cta) => `<div class="page-shell"><div class="container narrow-box"><div class="panel"><h3>${esc(title)}</h3><p>${body}</p>${cta || ""}</div></div></div>`;
+  const notFound = () => notice("Page not found", "That page doesn't exist, or it hasn't been published yet.", `<a class="btn" href="/">Back to home</a>`);
+
+  async function homePage() {
+    let html = S.home();
+    const st = (site || DEFAULT_SITE).settings;
+    if (st.heroText) html = html.replace(/(<div class="hero-copy">[\s\S]*?<\/h1><p>)[^<]*(<\/p>)/, (m, a, b) => a + esc(st.heroText) + b);
+    try {
+      const { products } = await api("/api/products");
+      if (products.length) {
+        const feat = `<section class="section"><div class="container"><div class="split-head"><div><div class="eyebrow">From the DarZ studio</div><h2>Latest designs.</h2></div><p>Products and vehicles published by DarZ.</p></div><div style="margin-top:36px">${DarZ.productGrid(products.slice(0, 3))}</div><p style="margin-top:28px"><a class="btn" href="/products">See all products <span>↗</span></a></p></div></section>`;
+        html = html.replace('<section class="cta-band">', feat + '<section class="cta-band">');
+      }
+    } catch { /* keep static home */ }
+    return html;
+  }
+
+  async function productsPage(query) {
+    const cat = new URLSearchParams(query).get("category") || "";
+    const { products } = await api("/api/products" + (cat ? `?category=${encodeURIComponent(cat)}` : ""));
+    const cats = (site || DEFAULT_SITE).categories;
+    const cur = cats.find(c => c.slug === cat);
+    return `<div class="page-shell"><div class="page-head"><div class="eyebrow">DarZ products</div><h1>${cur ? esc(cur.name) : "Vehicles &amp;<br>equipment."}</h1><p>${cur ? "" : "Vehicles, components and accessories designed by DarZ."}</p></div><div class="container">
+      ${cats.length ? `<div class="chips"><a class="chip-link${cat ? "" : " on"}" href="/products">All</a>${cats.map(c => `<a class="chip-link${c.slug === cat ? " on" : ""}" href="/products?category=${esc(c.slug)}">${esc(c.name)} <small>${c.count}</small></a>`).join("")}</div>` : ""}
+      ${products.length ? DarZ.productGrid(products) : `<div class="empty">No products have been published yet. Please check back soon.</div>`}</div></div>`;
+  }
+
+  function accountPage() {
+    return `<div class="page-shell"><div class="page-head" style="text-align:center"><div class="eyebrow" style="justify-content:center">My DarZ</div><h1>Customer account.</h1><p style="margin-left:auto;margin-right:auto">Create an account to manage your details and keep your DarZ enquiries together.</p></div><div class="account-layout"><div class="account-switch" id="accountSwitch"><button class="active" data-mode="login">Sign in</button><button data-mode="register">Create account</button></div><form class="panel" id="accountForm" novalidate><div class="field hidden" id="nameField"><label for="accountName">Full name</label><input id="accountName" name="name" autocomplete="name" maxlength="100"></div><div class="field" style="margin-top:14px"><label for="accountEmail">Email address</label><input id="accountEmail" name="email" type="email" autocomplete="email" maxlength="254"></div><div class="field" style="margin-top:14px"><label for="accountPassword">Password</label><input id="accountPassword" name="password" type="password" autocomplete="current-password"></div><button class="btn" style="margin-top:20px" type="submit" id="accountSubmit">Sign in ↗</button><div class="status" id="accountStatus" role="status" aria-live="polite"></div><p class="small muted" style="margin-top:18px">Use a unique password of at least 12 characters. Your account is managed by DarZ's server and is not stored in your browser.</p></form><div class="panel hidden" id="accountDetails" style="margin-top:18px"></div></div></div>`;
+  }
+  function wireAccount() {
+    let mode = "login";
+    const status = $("#accountStatus");
+    const showDetails = () => {
+      $("#accountForm").classList.add("hidden"); $("#accountSwitch").classList.add("hidden");
+      const d = $("#accountDetails"); d.classList.remove("hidden");
+      d.innerHTML = `<h3>Welcome, ${esc(me.name)}</h3><p>${esc(me.email)}</p><p class="small muted">Account type: ${me.role === "owner" ? "Owner" : "Customer"}</p>${me.role === "owner" ? `<p><a class="btn" href="/admin">Open owner panel</a></p>` : ""}<button class="btn btn-ink" id="signOut">Sign out</button><div class="status" id="signOutStatus" role="status"></div>`;
+      $("#signOut").addEventListener("click", async () => {
+        try { await api("/api/auth/logout", { method: "POST", body: {} }); api.resetToken(); me = null; renderChrome(); go("/account", true); }
+        catch (e) { $("#signOutStatus").textContent = e.message; }
+      });
+    };
+    if (me) return showDetails();
+    document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => {
+      mode = b.dataset.mode; status.textContent = "";
+      document.querySelectorAll("[data-mode]").forEach(x => x.classList.toggle("active", x === b));
+      $("#nameField").classList.toggle("hidden", mode !== "register");
+      $("#accountSubmit").textContent = mode === "register" ? "Create account ↗" : "Sign in ↗";
+      $("#accountPassword").autocomplete = mode === "register" ? "new-password" : "current-password";
+    }));
+    $("#accountForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const body = { email: $("#accountEmail").value, password: $("#accountPassword").value };
+      if (mode === "register") body.name = $("#accountName").value;
+      const btn = $("#accountSubmit"); btn.disabled = true; status.textContent = mode === "register" ? "Creating your account…" : "Signing in…";
+      try {
+        const r = await api("/api/auth/" + mode, { method: "POST", body });
+        api.resetToken(); me = r.user; renderChrome();
+        if (new URLSearchParams(location.search).get("next") === "admin" && me.role === "owner") { location.href = "/admin"; return; }
+        status.textContent = r.message; showDetails();
+      } catch (err) { status.textContent = err.message; status.classList.add("error"); }
+      btn.disabled = false;
+    });
+  }
+
+  async function setupPage() {
+    let st; try { st = await api("/api/setup/status"); } catch (e) { return notice("Can't reach the server", esc(e.message)); }
+    if (!st.needsOwner) return notice("Setup is complete", "An owner account already exists. Sign in with it to open the owner panel.", `<a class="btn" href="/account">Sign in</a>`);
+    if (!st.allowed) return notice("First-time setup", "The owner account can only be created from the computer that runs the DarZ server, using http://localhost:3000/setup. See HOW-TO-USE.txt for other options.");
+    return `<div class="page-shell"><div class="page-head"><div class="eyebrow">First-time setup</div><h1>Create the<br>owner account.</h1><p>This account controls the whole website. Choose a strong password — you can't recover it by email.</p></div><div class="account-layout"><form class="panel" id="setupForm" novalidate><div class="field"><label for="sName">Your name</label><input id="sName" autocomplete="name" maxlength="100"></div><div class="field" style="margin-top:14px"><label for="sEmail">Email address</label><input id="sEmail" type="email" autocomplete="email" maxlength="254"></div><div class="field" style="margin-top:14px"><label for="sPass">Password (at least 12 characters)</label><input id="sPass" type="password" autocomplete="new-password"></div><button class="btn" style="margin-top:20px" type="submit">Create owner account ↗</button><div class="status" id="setupStatus" role="status" aria-live="polite"></div></form></div></div>`;
+  }
+  function wireSetup() {
+    const f = $("#setupForm"); if (!f) return;
+    f.addEventListener("submit", async e => {
+      e.preventDefault(); const status = $("#setupStatus");
+      try {
+        const r = await api("/api/setup/owner", { method: "POST", body: { name: $("#sName").value, email: $("#sEmail").value, password: $("#sPass").value } });
+        api.resetToken(); me = r.user; location.href = "/admin";
+      } catch (err) { status.textContent = err.message; status.classList.add("error"); }
+    });
+  }
+
+  // ---------- Router ----------
+  const STATIC = { "/": null, "/vehicles": "vehicles", "/configure": "configure", "/about": "about", "/contact": "contact", "/support": "support" };
+  async function render() {
+    const token = ++renderToken;
+    await loadSite(); if (token !== renderToken) return; renderChrome();
+    // legacy links from the first version (#vehicles etc.)
+    if (location.pathname === "/" && /^#[a-z]+$/.test(location.hash)) { const k = location.hash.slice(1); if (STATIC[`/${k}`] || ["account"].includes(k)) { history.replaceState(null, "", `/${k}`); } }
+    const path = location.pathname.replace(/\/+$/, "") || "/";
+    let html = "", after = () => {}, title = "";
+    try {
+      if (path === "/") html = await homePage();
+      else if (STATIC[path]) { html = S[STATIC[path]](); title = STATIC[path]; after = () => { if (path === "/configure") S.wireConfig(); if (path === "/contact") { S.wireContact(); const subj = new URLSearchParams(location.search).get("subject"); if (subj) { $("#contactTopic").value = "Product enquiry"; $("#contactMessage").value = `I'd like to know more about: ${subj}\n\n`; } } }; }
+      else if (path === "/account") { html = accountPage(); after = wireAccount; title = "My DarZ"; }
+      else if (path === "/setup") { html = await setupPage(); after = wireSetup; title = "Setup"; }
+      else if (path === "/products") { html = await productsPage(location.search); title = "Products"; }
+      else if (/^\/products\/[a-z0-9-]+$/.test(path)) {
+        const { product } = await api("/api/products/" + path.split("/")[2]);
+        html = DarZ.renderProduct(product); title = product.name; after = () => DarZ.wireGallery(app);
+      } else if (/^\/[a-z0-9-]+$/.test(path)) {
+        const { page, products } = await api("/api/pages/" + path.slice(1));
+        html = DarZ.renderPage(page, products); title = page.title;
+      } else html = notFound();
+    } catch (e) {
+      html = e.status === 404 ? notFound() : notice("Something went wrong", esc(e.message), `<a class="btn" href="/">Back to home</a>`);
+    }
+    if (token !== renderToken) return;
+    app.innerHTML = html;
+    document.title = title ? `${title.charAt(0).toUpperCase() + title.slice(1)} — DarZ` : "DarZ — So smooth you can see the starz";
+    markNav(path);
+    $("#mainNav").classList.remove("open"); $("#menuToggle").setAttribute("aria-expanded", "false");
+    window.scrollTo(0, 0); after();
+  }
+
+  $("#menuToggle").addEventListener("click", () => { const n = $("#mainNav"), open = !n.classList.contains("open"); n.classList.toggle("open", open); $("#menuToggle").setAttribute("aria-expanded", String(open)); });
+  $("#year").textContent = new Date().getFullYear();
+  (async () => {
+    await loadMe(); render();
+    // First run on the server computer: point the owner to the one-time setup page.
+    try {
+      const st = await api("/api/setup/status");
+      if (st.allowed && !me) { setupOpen = true; renderChrome(); }
+    } catch { /* ignore */ }
+  })();
+})();

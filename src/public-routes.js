@@ -1,0 +1,55 @@
+// Public (no sign-in) API. Only PUBLISHED products and pages are ever returned.
+const express = require("express");
+const { db, getSettings } = require("./db");
+const { cleanText, validEmail, currentUser, requireAuth } = require("./auth");
+const rateLimit = require("express-rate-limit");
+const C = require("./content");
+
+const router = express.Router();
+const pubProducts = () => db.prepare("SELECT * FROM products WHERE status='published' ORDER BY published_at DESC, id DESC").all().map(C.productFromRow);
+const catSlug = c => C.slugify(c);
+
+router.get("/site", (req, res) => {
+  const pages = db.prepare("SELECT slug,title,nav_location,nav_label FROM pages WHERE status='published' ORDER BY nav_order, title").all();
+  const link = p => ({ label: p.nav_label || p.title, href: `/${p.slug}` });
+  const cats = new Map();
+  for (const p of pubProducts()) { const s = catSlug(p.category); cats.set(s, { name: p.category, slug: s, count: (cats.get(s)?.count || 0) + 1 }); }
+  const s = getSettings();
+  res.json({
+    settings: { slogan: s.slogan, heroText: s.hero_text, footerBlurb: s.footer_blurb, contactEmail: s.contact_email, contactPhone: s.contact_phone, announcement: s.announcement },
+    nav: { main: pages.filter(p => ["main", "both"].includes(p.nav_location)).map(link), footer: pages.filter(p => ["footer", "both"].includes(p.nav_location)).map(link) },
+    categories: [...cats.values()].sort((a, b) => a.name.localeCompare(b.name))
+  });
+});
+
+router.get("/products", (req, res) => {
+  let list = pubProducts();
+  if (req.query.category) list = list.filter(p => catSlug(p.category) === String(req.query.category));
+  res.json({ products: list });
+});
+router.get("/products/:slug", (req, res) => {
+  const row = db.prepare("SELECT * FROM products WHERE slug = ? AND status='published'").get(req.params.slug);
+  row ? res.json({ product: C.productFromRow(row) }) : res.status(404).json({ error: "Product not found." });
+});
+router.get("/pages/:slug", (req, res) => {
+  const row = db.prepare("SELECT * FROM pages WHERE slug = ? AND status='published'").get(req.params.slug);
+  row ? res.json({ page: C.pageFromRow(row), products: pubProducts() }) : res.status(404).json({ error: "Page not found." });
+});
+
+const enquiryLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 8, standardHeaders: "draft-8", legacyHeaders: false, message: { error: "Too many enquiries from this connection. Please try again later." } });
+router.post("/enquiries", enquiryLimiter, (req, res) => {
+  const name = cleanText(req.body.name, 100), email = cleanText(req.body.email, 254).toLowerCase();
+  const topic = cleanText(req.body.topic, 100), message = cleanText(req.body.message, 5000);
+  if (!name || !validEmail(email) || !message) return res.status(400).json({ error: "Please provide your name, a valid email and a message." });
+  db.prepare("INSERT INTO enquiries (user_id,name,email,topic,message) VALUES (?,?,?,?,?)").run(currentUser(req)?.id || null, name, email, topic || "General enquiry", message);
+  res.json({ message: "Thanks — your enquiry has been received." });
+});
+
+router.post("/configurations", requireAuth, (req, res) => {
+  const config = req.body.configuration;
+  if (!config || typeof config !== "object" || JSON.stringify(config).length > 12000) return res.status(400).json({ error: "Invalid configuration." });
+  db.prepare("INSERT INTO configurations (user_id,config_json) VALUES (?,?)").run(req.user.id, JSON.stringify(config));
+  res.json({ message: "Configuration saved to your customer account." });
+});
+
+module.exports = router;

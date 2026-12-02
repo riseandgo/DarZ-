@@ -1,0 +1,85 @@
+// DarZ website server. Run with: npm start
+const fs = require("node:fs");
+const path = require("node:path");
+const crypto = require("node:crypto");
+
+// Minimal .env loader (no extra package). Real environment variables always win.
+try {
+  for (const line of fs.readFileSync(path.join(__dirname, ".env"), "utf8").split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/i);
+    if (m && !line.trim().startsWith("#") && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^["']|["']$/g, "");
+  }
+} catch { /* no .env file: fine */ }
+
+const express = require("express");
+const session = require("express-session");
+const SQLiteStore = require("connect-sqlite3")(session);
+const helmet = require("helmet");
+const { DATA_DIR, UPLOAD_DIR } = require("./src/db");
+const auth = require("./src/auth");
+const adminRoutes = require("./src/admin-routes");
+const publicRoutes = require("./src/public-routes");
+
+const app = express();
+const PORT = Number(process.env.PORT || 3000);
+const PROD = process.env.NODE_ENV === "production";
+const HOST = process.env.HOST || (PROD ? "0.0.0.0" : "127.0.0.1");
+if (process.env.TRUST_PROXY) app.set("trust proxy", process.env.TRUST_PROXY === "true" ? 1 : process.env.TRUST_PROXY);
+
+// Session secret: from the environment, otherwise generated once and kept in data/ so logins survive restarts.
+let secret = process.env.SESSION_SECRET;
+if (!secret || secret.length < 32) {
+  if (PROD) throw new Error("Set SESSION_SECRET to a random value of at least 32 characters.");
+  const f = path.join(DATA_DIR, ".session-secret");
+  try { secret = fs.readFileSync(f, "utf8").trim(); } catch { /* create below */ }
+  if (!secret || secret.length < 32) { secret = crypto.randomBytes(48).toString("hex"); fs.writeFileSync(f, secret, { mode: 0o600 }); }
+}
+
+app.disable("x-powered-by");
+app.use(helmet({
+  contentSecurityPolicy: { directives: {
+    defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+    fontSrc: ["'self'", "https://fonts.gstatic.com"], imgSrc: ["'self'", "data:"], connectSrc: ["'self'"],
+    frameSrc: ["'self'"], frameAncestors: ["'self'"], objectSrc: ["'none'"], baseUri: ["'self'"], formAction: ["'self'"],
+    upgradeInsecureRequests: PROD ? [] : null
+  } }
+}));
+app.use(express.json({ limit: "256kb" }));
+app.use(session({
+  name: "DarZ.sid", secret, resave: false, saveUninitialized: false,
+  store: new SQLiteStore({ db: "sessions.sqlite", dir: DATA_DIR }),
+  cookie: { httpOnly: true, sameSite: "lax", secure: PROD, maxAge: 1000 * 60 * 60 * 8 }
+}));
+
+// API
+app.use("/api", auth.csrf);
+app.use("/api", auth.router);
+app.use("/api/owner", adminRoutes);
+app.use("/api", publicRoutes);
+app.use("/api", (req, res) => res.status(404).json({ error: "Not found." }));
+
+// Uploaded images (public: they are only ever used on published pages).
+app.use("/uploads", express.static(UPLOAD_DIR, { maxAge: "7d", dotfiles: "ignore", index: false, setHeaders: r => r.setHeader("Content-Disposition", "inline") }));
+
+// Owner pages: the server decides, not the browser. Non-owners never receive these files.
+const ownerPage = (req, res, next) => {
+  const u = auth.currentUser(req);
+  if (!u) return req.path.endsWith(".html") || req.path === "/" || req.accepts("html") ? res.redirect("/account?next=admin") : res.status(401).end();
+  if (u.role !== "owner") return res.status(403).type("text").send("Owner access required.");
+  next();
+};
+app.get("/owner", (req, res) => res.redirect("/admin"));
+app.use("/admin", ownerPage, express.static(path.join(__dirname, "admin"), { index: "index.html", extensions: ["html"], setHeaders: r => r.setHeader("Cache-Control", "no-store") }));
+
+app.use(express.static(path.join(__dirname, "public"), { extensions: ["html"], index: "index.html" }));
+app.get("*", (req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
+
+app.use((err, req, res, next) => {
+  if (err.type === "entity.too.large") return res.status(413).json({ error: "That is too large to upload or save." });
+  if (err.type === "entity.parse.failed") return res.status(400).json({ error: "Invalid request." });
+  console.error(err);
+  res.status(500).json({ error: "Server error. Please try again." });
+});
+
+auth.bootstrapOwnerFromEnv();
+app.listen(PORT, HOST, () => console.log(`DarZ website running at http://localhost:${PORT}`));
