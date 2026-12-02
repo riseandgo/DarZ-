@@ -160,3 +160,47 @@
 .layout-landing .spec-list div{border-color:#ffffff24}.layout-landing .spec-list dd{color:#d3dad5}.layout-landing .spec-list{margin:auto;text-align:left}
 .layout-landing .product-card h3{color:var(--ink)}.layout-landing .product-card{text-align:left}
 @media(max-width:900px){.product-hero{grid-template-columns:1fr;gap:30px}.spec-list div{grid-template-columns:1fr;gap:2px}}
+
+
+/* DarZ Wear — First Tracks Collection 001 */
+.wear-hero{min-height:480px;background:#101114;color:#fff;display:flex;align-items:center;padding:70px max(24px,calc((100vw - 1220px)/2));position:relative;overflow:hidden}
+.wear-hero:after{content:"DZ";position:absolute;right:5%;top:-100px;font:900 430px/.9 "Barlow Condensed";color:#ffffff09;pointer-events:none}
+.wear-hero-inner{position:relative;z-index:1}
+.wear-kicker{font-size:10px;font-weight:900;letter-spacing:.2em;color:#9ca6b2;text-transform:uppercase}
+.wear-hero h1{font-size:clamp(76px,13vw,150px);line-height:.78;margin:24px 0}
+.wear-hero h1 span{color:#c4cbd3}
+.wear-hero p{font-size:17px;color:#c5c9cf;margin:24px 0}
+.wear-section{max-width:1220px;margin:auto;padding:65px 28px 90px}
+.wear-heading{display:flex;justify-content:space-between;align-items:end;gap:20px;margin-bottom:32px}
+.wear-heading h2{margin-top:12px}
+.wear-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px}
+.wear-card{background:#fff;border:1px solid #dfe2e6;display:flex;flex-direction:column}
+.wear-photo{aspect-ratio:4/3;background:#e6e8eb;display:grid;place-items:center;overflow:hidden}
+.wear-photo img{width:100%;height:100%;object-fit:cover}
+.wear-photo svg{width:75%}
+.wear-info{padding:22px;display:flex;flex-direction:column;gap:11px;flex:1}
+.wear-info h2{font-size:30px}
+.wear-info p{font-size:13px;color:#68717b;margin:0}
+.wear-price{font:800 25px "Barlow Condensed";margin:5px 0}
+.wear-info label,.wear-checkout label{display:grid;gap:6px;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.wear-info select{padding:10px}
+.wear-add{margin-top:5px;width:100%}
+.wear-unavailable{padding:12px;background:#f0f1f2}
+.wear-note{padding:65px 28px;background:#111419;color:#fff;text-align:center}
+.wear-note h2{margin:18px 0;font-size:clamp(34px,6vw,64px)}
+.wear-note p{color:#adb4bd}
+.wear-bag-layout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(280px,.8fr);gap:28px;margin-top:35px;align-items:start}
+.wear-bag-items{display:grid;gap:12px}
+.wear-bag-item{display:flex;gap:18px;background:#fff;border:1px solid #dfe2e6;padding:16px}
+.wear-bag-item img{width:110px;height:110px;object-fit:cover;background:#e6e8eb}
+.wear-bag-item h3{font-size:24px}
+.wear-bag-item p{font-size:13px;color:#68717b;margin:5px 0}
+.wear-remove{border:0;background:none;text-decoration:underline;padding:5px 0;cursor:pointer;font-size:12px}
+.wear-checkout{background:#fff;border:1px solid #dfe2e6;padding:24px}
+.wear-checkout h2{font-size:30px;margin-bottom:20px}
+.wear-checkout form{display:grid;gap:14px;margin-top:20px}
+.wear-checkout textarea{min-height:75px}
+.wear-checkout .btn{width:100%}
+.wear-total{display:flex;justify-content:space-between;border-bottom:1px solid #dfe2e6;padding:15px 0}
+.wear-checkout>p,.wear-payment-note{font-size:12px;color:#68717b;margin-top:15px}
+@media(max-width:700px){.wear-hero{min-height:400px;padding:55px 22px}.wear-hero:after{font-size:250px;top:20px}.wear-section{padding:45px 18px 65px}.wear-heading{align-items:flex-start;flex-direction:column}.wear-bag-layout{grid-template-columns:1fr}.wear-bag-item img{width:82px;height:82px}}
