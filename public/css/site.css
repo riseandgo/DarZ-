@@ -771,3 +771,32 @@ input,select,textarea{border-radius:2px}
   .brand-name{font-size:25px;letter-spacing:.09em}
   .brand-tag{letter-spacing:.025em}
 }
+
+
+/* DarZ oval monogram: distinctive condensed display lettering */
+.brand-mark{
+  width:72px;
+  height:48px;
+  flex:0 0 72px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:0 5px;
+}
+.brand-mark span{
+  width:100%;
+  text-align:center;
+  white-space:nowrap;
+  font-family:Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
+  font-size:25px;
+  font-weight:900;
+  font-style:normal;
+  letter-spacing:1.1px;
+  line-height:1;
+  transform:scaleX(1.04);
+  text-shadow:none;
+}
+@media(max-width:650px){
+  .brand-mark{width:62px;height:42px;flex-basis:62px}
+  .brand-mark span{font-size:22px;letter-spacing:.8px}
+}
