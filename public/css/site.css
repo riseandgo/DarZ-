@@ -920,5 +920,5 @@ input:focus,select:focus,textarea:focus{border-color:#075da5;box-shadow:0 0 0 2p
   .dz-hero-brand span{font-size:42px}
 }
 
-.dz-hero-brand .darz-monogram{display:block;width:76%;height:auto;max-height:58%;color:#fff;overflow:visible}
+.dz-hero-brand .darz-monogram{display:block;width:100%;height:auto;max-height:100%;color:#fff;overflow:visible}
 .dz-hero-brand{gap:10px}
