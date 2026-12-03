@@ -22,7 +22,7 @@
         <p>Meet DarZ. We're starting with clothing made to bring a little more character to the everyday.</p>
         <div class="dz-hero-actions"><a class="btn" href="/wear">Explore DarZ Wear <span>→</span></a></div>
       </div>
-      <div class="dz-hero-brand" aria-label="DarZ D and Z mark"><span>D&amp;Z</span><small>SO SMOOTH YOU CAN SEE THE STARZ</small></div>
+      <div class="dz-hero-brand" aria-label="DarZ D and Z mark"><svg class="darz-monogram" viewBox="0 0 240 100" role="img" aria-label="D and Z" xmlns="http://www.w3.org/2000/svg"><path d="M8 10H48C79 10 96 26 96 50S79 90 48 90H8V10ZM29 29V71H47C65 71 75 63 75 50S65 29 47 29H29Z" fill="currentColor" fill-rule="evenodd"/><path d="M111 28C111 18 119 12 129 12C137 12 143 16 148 22L141 29C138 25 134 22 129 22C124 22 121 24 121 28C121 33 127 36 135 41C145 47 151 54 151 64C151 76 142 87 128 87C117 87 108 82 102 73L110 66C115 73 121 77 128 77C135 77 140 72 140 65C140 58 134 54 125 49C116 44 111 38 111 28Z" fill="currentColor"/><path d="M158 10H232V26L184 74H232V90H156V74L204 26H158V10Z" fill="currentColor"/></svg><small>SO SMOOTH YOU CAN SEE THE STARZ</small></div>
       <div class="dz-hero-bottom"><span>THE OFFICIAL DARZ WEBSITE</span><span>SO SMOOTH YOU CAN SEE THE STARZ</span></div>
     </section>
     <section class="dz-intro-band">
