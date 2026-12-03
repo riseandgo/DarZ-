@@ -5,7 +5,7 @@
   const app = $("#app");
   const S = DarZStatic;
   let setupOpen = false, me = null, site = null, serverDown = false, renderToken = 0;
-  const DEFAULT_SITE = { settings: { slogan: "So smooth you can see the starz", heroText: "", footerBlurb: "One Australian brand exploring clothing, fragrance, toys, accessories, mechanical ideas and vehicles.", contactEmail: "", contactPhone: "", announcement: "" }, nav: { main: [], footer: [] }, categories: [] };
+  const DEFAULT_SITE = { settings: { slogan: "So smooth you can see the starz", heroText: "", footerBlurb: "One growing Australian brand. Six creative directions. Starting with DarZ Wear.", contactEmail: "", contactPhone: "", announcement: "" }, nav: { main: [], footer: [] }, categories: [] };
 
   const go = (href, replace) => { history[replace ? "replaceState" : "pushState"](null, "", href); render(); };
   DarZ.go = go;
@@ -60,15 +60,13 @@
 
   async function homePage() {
     let html = DarZStudio.home();
-    const st = (site || DEFAULT_SITE).settings;
-    if (st.heroText) html = html.replace(/(<div class="hero-copy">[\s\S]*?<\/h1><p>)[^<]*(<\/p>)/, (m, a, b) => a + esc(st.heroText) + b);
     try {
       const { products } = await api("/api/products");
       if (products.length) {
-        const feat = `<section class="section"><div class="container"><div class="split-head"><div><div class="eyebrow">From the DarZ studio</div><h2>Latest designs.</h2></div><p>Products and vehicles published by DarZ.</p></div><div style="margin-top:36px">${DarZ.productGrid(products.slice(0, 3))}</div><p style="margin-top:28px"><a class="btn" href="/products">See all products <span>↗</span></a></p></div></section>`;
-        html = html.replace('<section class="cta-band">', feat + '<section class="cta-band">');
+        const feat = `<section class="dz-latest"><div class="container"><div class="dz-section-head"><span class="dz-kicker">FRESH FROM DARZ</span><h2>Latest releases.</h2><p>Explore the newest products published by DarZ.</p></div>${DarZ.productGrid(products.slice(0, 3))}<p style="margin-top:28px"><a class="btn btn-ink" href="/products">Explore all products <span>↗</span></a></p></div></section>`;
+        html = html.replace('<section class="dz-latest-slot"></section>', feat);
       }
-    } catch { /* keep static home */ }
+    } catch { /* keep the homepage available while the product service is offline */ }
     return html;
   }
 
@@ -77,7 +75,7 @@
     const { products } = await api("/api/products" + (cat ? `?category=${encodeURIComponent(cat)}` : ""));
     const cats = (site || DEFAULT_SITE).categories;
     const cur = cats.find(c => c.slug === cat);
-    return `<div class="page-shell"><div class="page-head"><div class="eyebrow">DarZ products</div><h1>${cur ? esc(cur.name) : "Vehicles &amp;<br>equipment."}</h1><p>${cur ? "" : "Vehicles, components and accessories designed by DarZ."}</p></div><div class="container">
+    return `<div class="page-shell"><div class="page-head"><div class="eyebrow">DarZ products</div><h1>${cur ? esc(cur.name) : "The DarZ<br>collection."}</h1><p>${cur ? "" : "Explore the products and ideas taking shape across the DarZ universe."}</p></div><div class="container">
       ${cats.length ? `<div class="chips"><a class="chip-link${cat ? "" : " on"}" href="/products">All</a>${cats.map(c => `<a class="chip-link${c.slug === cat ? " on" : ""}" href="/products?category=${esc(c.slug)}">${esc(c.name)} <small>${c.count}</small></a>`).join("")}</div>` : ""}
       ${products.length ? DarZ.productGrid(products) : `<div class="empty">No products have been published yet. Please check back soon.</div>`}</div></div>`;
   }
