@@ -49,7 +49,7 @@
   }
   async function showHistory() {
     if (!activePath) return;
-    const box = main.querySelector("#csHistory");
+    const box = main.querySelector("#csHistoryList");
     box.innerHTML = '<p class="hint">Loading backups…</p>';
     try {
       const data = await apiCall("/api/owner/code/history?path=" + encodeURIComponent(activePath));
@@ -89,17 +89,13 @@
           <div id="csResults" class="cs-results"></div>
         </section>
         <section class="card cs-editor-card">
-          <div class="cs-toolbar"><div><h3 id="csPath">Choose a file</h3><small>HTML · CSS · JavaScript</small></div><div class="row"><button class="btn sm" id="csHistory" type="button">History</button><button class="btn primary" id="csSave" type="button" disabled>Save changes</button></div></div>
+          <div class="cs-toolbar"><div><h3 id="csPath">Choose a file</h3><small>HTML · CSS · JavaScript</small></div><div class="row"><button class="btn sm" id="csHistoryBtn" type="button">History</button><button class="btn primary" id="csSave" type="button" disabled>Save changes</button></div></div>
           <textarea id="csEditor" class="cs-editor" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Choose a file from the left to view and edit its complete code."></textarea>
           <div class="cs-footer"><span id="csStatus" role="status">Choose a website file to begin.</span><span>Autosave: off</span></div>
-          <div id="csHistory" class="cs-history-list"></div>
+          <div id="csHistoryList" class="cs-history-list"></div>
         </section>
       </div>`;
-    // History button and history list share one area, so retain the list container separately.
-    const historyButton = main.querySelector("#csHistory");
-    const historyList = document.createElement("div"); historyList.id = "csHistoryList"; historyList.className = "cs-history-list";
-    historyButton.closest(".cs-editor-card").appendChild(historyList);
-    historyButton.id = "csHistoryBtn";
+    const historyButton = main.querySelector("#csHistoryBtn");
     main.querySelector("#csFilter").oninput = e => { query = e.target.value; drawFiles(); };
     main.querySelector("#csSearchBtn").onclick = searchCode;
     main.querySelector("#csSearch").onkeydown = e => { if (e.key === "Enter") searchCode(); };
@@ -109,11 +105,6 @@
       main.querySelector("#csSave").disabled = !dirty();
       status(dirty() ? "Unsaved changes" : "All changes saved");
     });
-    // Redirect history rendering to the dedicated list.
-    const oldHistory = main.querySelector("#csHistory");
-    oldHistory.id = "csHistoryList";
-    const btn = main.querySelector("#csHistoryBtn");
-    btn.onclick = showHistory;
     await loadFiles();
   }
   window.DarZCodeStudio = { render, isDirty: dirty };
