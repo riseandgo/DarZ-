@@ -919,3 +919,6 @@ input:focus,select:focus,textarea:focus{border-color:#075da5;box-shadow:0 0 0 2p
   .dz-hero-brand{width:205px;height:128px;right:-55px;top:58%;opacity:.22}
   .dz-hero-brand span{font-size:42px}
 }
+
+.dz-hero-brand .darz-monogram{display:block;width:76%;height:auto;max-height:58%;color:#fff;overflow:visible}
+.dz-hero-brand{gap:10px}
