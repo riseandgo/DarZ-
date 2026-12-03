@@ -41,6 +41,7 @@
         <span class="dz-division-no">0${i+1} / ${d.live?'NOW':'UP NEXT'}</span><h3>${d.name}</h3><p>${d.desc}</p><span class="dz-status">${d.live?'Explore the collection ↗':d.status+' ↗'}</span>
       </a>`).join("")}</div>
     </section>
+    <section class="dz-latest-slot"></section>
     <section class="dz-roadmap"><div class="dz-roadmap-head"><span class="dz-kicker">THE PLAN</span><h2>One step at a time.</h2><p>We have a big vision. The launch plan keeps the focus on making each chapter count.</p></div>
       <ol class="dz-roadmap-list">${divisions.map((d,i)=>`<li class="${d.live?'current':''}"><span class="dz-roadmap-no">0${i+1}</span><div><b>${d.name}</b><small>${d.live?'First launch':i===1?'Next announcement':i===5?'Long-term ambition':'Planned chapter'}</small></div><span class="dz-roadmap-state">${d.live?'STARTING HERE':d.status.toUpperCase()}</span></li>`).join("")}</ol>
     </section>
