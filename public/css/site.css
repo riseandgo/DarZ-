@@ -258,3 +258,152 @@ body:has(#darz-visual-editor.open) #app [data-vkey]:hover{outline:1px dashed #d9
   border: 1px solid #555;
   border-radius: 6px;
 }
+
+
+/* ===== DarZ refresh: premium graphite, steel and editorial layouts ===== */
+:root{--ink:#101216;--ink2:#1b2027;--paper:#f3f4f5;--white:#fff;--muted:#aab1ba;--line:#dce0e5;--lime:#d5dbe2;--forest:#586474;--max:1220px;--shadow:0 24px 70px #10121620}
+body{background:#f3f4f5;color:#14181e}
+.topline{height:3px;background:linear-gradient(90deg,#727d8a,#f5f7fa,#727d8a)}
+.site-header{background:#101216f5;border-bottom:1px solid #ffffff20}
+.brand-mark{border-radius:7px;width:52px;height:42px;background:linear-gradient(145deg,#f7f9fb,#aab4c0 48%,#eef1f5 60%,#707c8a);border-color:#dce2e9}
+.brand-name{letter-spacing:.15em}
+.brand-tag{letter-spacing:.14em}
+.nav-links a{letter-spacing:.13em}
+.nav-links a:hover,.nav-links a[aria-current=page]{color:#fff}
+.btn{border-radius:3px;background:linear-gradient(180deg,#f5f7f9,#c3cbd4);border-color:#d4dbe3;color:#12171e;box-shadow:inset 0 1px 0 #fff9,0 7px 18px #00000012}
+.btn:hover{background:linear-gradient(180deg,#fff,#d7dde4);box-shadow:0 10px 24px #0002}
+.btn-dark{background:transparent;color:#fff;border-color:#ffffff75;box-shadow:none}
+.btn-dark:hover{background:#ffffff14}
+.btn-ink,.cta-inner .btn{background:#151a21;color:#fff;border-color:#151a21}
+.btn-ink:hover,.cta-inner .btn:hover{background:#303844}
+.eyebrow,.dz-kicker{letter-spacing:.22em}
+h1,h2,h3,.display{letter-spacing:-.015em}
+.panel,.feature,.option-card,.product-card,.wear-card{box-shadow:0 8px 28px #10182008}
+.product-card{border-top-width:3px}
+.product-card:hover,.dz-division-card:hover{box-shadow:0 20px 50px #10182018}
+.site-footer{background:#0c0f13}
+.footer-bottom{border-color:#ffffff20}
+
+/* Home hero */
+.dz-home-hero{min-height:720px;padding:105px max(28px,calc((100vw - 1220px)/2 + 28px)) 90px;background:#101318;isolation:isolate}
+.dz-home-hero:after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 77% 46%,#aeb9c51a,transparent 42%),linear-gradient(115deg,#0d1015 0%,#171d25 60%,#0d1015 100%)}
+.dz-hero-grid{position:absolute;inset:0;z-index:-1;opacity:.17;background-image:linear-gradient(#b9c4d012 1px,transparent 1px),linear-gradient(90deg,#b9c4d012 1px,transparent 1px);background-size:58px 58px;mask-image:linear-gradient(90deg,transparent,#000 45%,#000)}
+.dz-home-copy{max-width:720px}
+.dz-home-copy .dz-kicker{color:#aeb9c6;margin-bottom:25px}
+.dz-home-copy h1{font-size:clamp(72px,10vw,142px);line-height:.79;letter-spacing:-.045em}
+.dz-home-copy h1 span{color:#bfc9d4}
+.dz-home-copy p{max-width:520px;color:#c3cbd4;font-size:17px;line-height:1.8;margin:30px 0}
+.dz-hero-actions{display:flex;gap:12px;flex-wrap:wrap}
+.dz-home-copy .btn{margin:0}
+.dz-hero-slogan{display:block;margin-top:48px;color:#7f8995;font-size:9px;font-weight:800;letter-spacing:.25em}
+.dz-orbit{right:9%;width:390px;height:390px;border:1px solid #c2ccd633;color:#e2e7ed;font-size:175px;box-shadow:0 0 0 24px #ffffff08,0 0 0 60px #ffffff05,0 0 90px #c8d1dc12}
+.dz-orbit:before{content:"";position:absolute;inset:22px;border:1px solid #c2ccd61c;border-radius:50%}
+.dz-orbit i{font-style:normal;color:#d8e0e8;font-size:32px}
+.dz-orbit b{color:#aeb9c6}
+.dz-orbit small{position:absolute;bottom:30px;left:0;right:0;text-align:center;font:800 8px "DM Sans",sans-serif;letter-spacing:.28em;color:#8c98a6}
+.dz-hero-bottom{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-between;gap:20px;padding:17px max(28px,calc((100vw - 1220px)/2 + 28px));border-top:1px solid #ffffff20;color:#8994a1;font-size:9px;font-weight:800;letter-spacing:.18em}
+.dz-intro-band{max-width:1220px;margin:auto;padding:100px 28px;display:grid;grid-template-columns:1.1fr .9fr;gap:80px;align-items:end}
+.dz-intro-band .dz-kicker,.dz-section-head .dz-kicker,.dz-roadmap .dz-kicker,.dz-wear-copy .dz-kicker{color:#718091}
+.dz-intro-band h2{font-size:clamp(42px,5vw,66px);margin-top:17px}
+.dz-intro-band>p{max-width:510px;color:#68727e;font-size:16px;line-height:1.9;margin:0}
+.dz-wear-feature{display:grid;grid-template-columns:1fr 1fr;min-height:490px;background:#dfe3e8}
+.dz-wear-art{display:grid;place-items:center;padding:55px;background:radial-gradient(circle at 50% 45%,#f7f8fa,#b7c0ca 70%,#909ba8)}
+.dz-wear-art-frame{position:relative;width:min(100%,470px);aspect-ratio:1.1;display:flex;flex-direction:column;justify-content:center;padding:40px;border:1px solid #ffffffa8;outline:1px solid #20283240;outline-offset:12px;color:#111820;box-shadow:0 25px 60px #10182020;background:linear-gradient(145deg,#f4f6f8d9,#c0c8d2a8)}
+.dz-wear-art-frame span{font:900 clamp(55px,8vw,105px)/.8 "Barlow Condensed";letter-spacing:.08em}
+.dz-wear-art-frame b{font:900 clamp(35px,5vw,65px)/1 "Barlow Condensed";letter-spacing:.2em;margin-top:10px}
+.dz-wear-art-frame i{font:800 9px "DM Sans";font-style:normal;letter-spacing:.25em;margin-top:30px}
+.dz-wear-art-frame em{position:absolute;right:28px;top:20px;font-size:28px;font-style:normal}
+.dz-wear-copy{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:75px clamp(35px,7vw,105px);background:#11161d;color:#fff}
+.dz-wear-copy .dz-kicker{color:#9ba8b7}
+.dz-wear-copy h2{font-size:clamp(58px,7vw,94px);line-height:.83;margin:25px 0}
+.dz-wear-copy h2 span{color:#b8c3cf}
+.dz-wear-copy p{max-width:440px;color:#c1c9d2;font-size:16px;line-height:1.8;margin-bottom:27px}
+.dz-wear-copy small{margin-top:18px;color:#8994a1;font-size:11px}
+.dz-divisions{padding:105px 28px;max-width:1276px}
+.dz-section-head{max-width:680px;margin-bottom:42px}
+.dz-section-head h2{font-size:clamp(46px,6vw,76px);line-height:.94;margin-top:16px}
+.dz-section-head p{font-size:15px;line-height:1.8;max-width:550px;margin-top:20px;color:#6c7784}
+.dz-division-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.dz-division-card{position:relative;min-height:255px;padding:28px 27px 25px;border:1px solid #dce1e7;border-top:3px solid #b5bec9;overflow:hidden}
+.dz-division-card:after{content:"";position:absolute;right:-30px;bottom:-80px;width:170px;height:170px;border:1px solid #aab4c022;border-radius:50%;box-shadow:0 0 0 18px #aab4c012,0 0 0 38px #aab4c00b;pointer-events:none}
+.dz-division-card.is-live{background:#e7ebef;border-color:#b9c3ce;border-top-color:#68788a}
+.dz-division-no{font-size:9px;letter-spacing:.2em}
+.dz-division-card h3{font-size:37px;margin:33px 0 11px}
+.dz-division-card p{max-width:290px;font-size:13px;line-height:1.65;color:#697583}
+.dz-status{font-size:9px;letter-spacing:.16em;color:#4f5c6a}
+.dz-roadmap{background:#e4e8ec;padding:95px max(28px,calc((100vw - 1220px)/2 + 28px));display:grid;grid-template-columns:.8fr 1.2fr;gap:75px}
+.dz-roadmap-head h2{font-size:clamp(42px,5vw,65px);margin:17px 0}
+.dz-roadmap-head p{max-width:360px;color:#697583;line-height:1.8}
+.dz-roadmap-list{list-style:none;padding:0;margin:0;border-top:1px solid #bfc7d0}
+.dz-roadmap-list li{display:grid;grid-template-columns:48px 1fr auto;gap:18px;align-items:center;padding:18px 0;border-bottom:1px solid #bfc7d0}
+.dz-roadmap-no{font:800 17px "Barlow Condensed";color:#758292}
+.dz-roadmap-list b{display:block;font:800 23px "Barlow Condensed";text-transform:uppercase}
+.dz-roadmap-list small{display:block;color:#687482;font-size:11px;margin-top:3px}
+.dz-roadmap-state{font-size:8px;font-weight:900;letter-spacing:.13em;color:#74808d;text-align:right}
+.dz-roadmap-list li.current .dz-roadmap-no,.dz-roadmap-list li.current .dz-roadmap-state{color:#202b37}
+.dz-roadmap-list li.current b{color:#202b37}
+.dz-studio-band{padding:75px max(28px,calc((100vw - 1220px)/2 + 28px));background:#11161d}
+.dz-studio-band .dz-kicker{color:#aab6c3}
+.dz-studio-band h2{font-size:clamp(42px,5vw,65px);margin-top:16px}
+.dz-studio-band p{font-size:14px;line-height:1.8}
+.dz-studio-band .btn{flex-shrink:0}
+
+/* Division landing pages */
+.dz-division-hero{min-height:390px;position:relative;overflow:hidden;display:flex;align-items:center;padding:75px max(28px,calc((100vw - 1220px)/2 + 28px));background:#11161d;color:#fff}
+.dz-division-hero:after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 80% 45%,#c2ccd51b,transparent 35%),linear-gradient(100deg,#11161d,#202833)}
+.dz-division-hero-inner{position:relative;z-index:2;max-width:700px}
+.dz-division-hero .dz-kicker{color:#aab6c3}
+.dz-division-hero h1{font-size:clamp(70px,10vw,120px);line-height:.82;margin:22px 0}
+.dz-division-hero p{max-width:500px;color:#c2cad3;font-size:16px;line-height:1.8}
+.dz-division-pill{display:inline-block;margin-top:15px;padding:8px 12px;border:1px solid #aeb9c766;color:#dce2e9;font-size:9px;font-weight:900;letter-spacing:.18em}
+.dz-division-monogram{position:absolute;right:10%;top:50%;transform:translateY(-50%);z-index:1;font:900 clamp(130px,22vw,280px)/.8 "Barlow Condensed";letter-spacing:-.08em;color:#e0e6ed14;white-space:nowrap}
+.dz-division-monogram span{font-size:.35em;vertical-align:middle;color:#e0e6ed33}
+.dz-division-detail{max-width:1220px;grid-template-columns:1.1fr .9fr;gap:80px;padding-top:20px;padding-bottom:20px}
+.dz-division-detail h2{font-size:clamp(38px,5vw,60px);line-height:.98;margin:20px 0}
+.dz-division-detail p{font-size:15px;line-height:1.85;max-width:560px}
+.dz-division-detail .btn{margin-top:10px}
+.dz-type-list{padding:26px;background:#fff;border:1px solid #dce1e7}
+.dz-type-list>div{display:flex;gap:16px;align-items:center;padding:15px 0;border-bottom:1px solid #e5e8ec;font-size:14px}
+.dz-type-list>div:last-child{border:0}
+.dz-type-list>div span{font:800 12px "Barlow Condensed";color:#8793a0}
+.dz-division-footer{padding:42px 28px;background:#e5e9ed;text-align:center}
+.dz-division-footer .dz-kicker{color:#748190}
+.dz-division-footer p{font:800 clamp(25px,4vw,40px) "Barlow Condensed";text-transform:uppercase;margin:12px 0}
+.dz-division-footer a{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;text-decoration:none}
+@media(max-width:900px){
+ .dz-home-hero{min-height:690px;padding:85px 28px 90px}
+ .dz-orbit{right:-110px;width:330px;height:330px;opacity:.55}
+ .dz-intro-band{gap:35px;padding:75px 28px}
+ .dz-wear-feature{grid-template-columns:1fr 1fr}
+ .dz-wear-copy{padding:55px 35px}
+ .dz-division-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .dz-roadmap{grid-template-columns:1fr;gap:35px}
+ .dz-division-detail{gap:35px}
+}
+@media(max-width:650px){
+ .dz-home-hero{min-height:650px;padding:80px 22px 105px}
+ .dz-home-copy h1{font-size:clamp(66px,15vw,92px)}
+ .dz-home-copy p{font-size:15px;max-width:390px}
+ .dz-orbit{right:-180px;top:52%;width:300px;height:300px;opacity:.32}
+ .dz-hero-bottom{padding:13px 20px;font-size:7px;letter-spacing:.1em}
+ .dz-intro-band{grid-template-columns:1fr;gap:18px;padding:65px 22px}
+ .dz-intro-band h2{font-size:43px}
+ .dz-wear-feature{grid-template-columns:1fr}
+ .dz-wear-art{min-height:340px;padding:35px}
+ .dz-wear-art-frame{max-width:350px}
+ .dz-wear-copy{padding:55px 25px}
+ .dz-divisions{padding:70px 20px}
+ .dz-section-head h2{font-size:52px}
+ .dz-division-grid{grid-template-columns:1fr}
+ .dz-division-card{min-height:215px}
+ .dz-roadmap{padding:70px 22px}
+ .dz-roadmap-list li{grid-template-columns:34px 1fr;gap:12px}
+ .dz-roadmap-state{grid-column:2;text-align:left;margin-top:-8px}
+ .dz-studio-band{padding:60px 22px}
+ .dz-division-hero{min-height:350px;padding:65px 22px}
+ .dz-division-hero h1{font-size:76px}
+ .dz-division-monogram{right:-65px;opacity:.7}
+ .dz-division-detail{grid-template-columns:1fr;gap:30px}
+ .dz-division-detail h2{font-size:42px}
+}
+@media(prefers-reduced-motion:reduce){.dz-division-card,.product-card{transition:none}}
