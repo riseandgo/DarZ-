@@ -407,3 +407,11 @@ h1,h2,h3,.display{letter-spacing:-.015em}
  .dz-division-detail h2{font-size:42px}
 }
 @media(prefers-reduced-motion:reduce){.dz-division-card,.product-card{transition:none}}
+
+/* Dynamic product showcase on the homepage */
+.dz-latest{padding:90px 28px;background:#f3f4f5}
+.dz-latest .container{max-width:1220px}
+.dz-latest .dz-section-head{margin-bottom:32px}
+.dz-latest .product-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:800px){.dz-latest .product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.dz-latest{padding:65px 18px}.dz-latest .product-grid{grid-template-columns:1fr}}
