@@ -16,27 +16,25 @@
 
   function home() {
     return `<section class="dz-home-hero">
-      <div class="dz-hero-grid" aria-hidden="true"></div>
       <div class="dz-home-copy">
-        <span class="dz-kicker">WELCOME TO DARZ</span>
-        <h1>MAKE<br>YOUR<br><span>MARK.</span></h1>
-        <p>Fresh style. Bold ideas. A little bit different. Discover DarZ and find your own way to stand out.</p>
-        <div class="dz-hero-actions"><a class="btn" href="/wear">Explore DarZ Wear <span>↗</span></a></div>
-        <span class="dz-hero-slogan">SO SMOOTH YOU CAN SEE THE STARZ.</span>
+        <span class="dz-kicker">INTRODUCING DARZ</span>
+        <h1>GOOD THINGS<br><span>START HERE.</span></h1>
+        <p>Meet DarZ. We're starting with clothing made to bring a little more character to the everyday.</p>
+        <div class="dz-hero-actions"><a class="btn" href="/wear">Explore DarZ Wear <span>→</span></a></div>
       </div>
-      <div class="dz-orbit" aria-hidden="true"><span>D</span><i>✦</i><b>Z</b><small>MAKE YOUR MARK</small></div>
-      <div class="dz-hero-bottom"><span>WELCOME TO DARZ</span><span>FIND YOUR STYLE</span><span>SO SMOOTH YOU CAN SEE THE STARZ</span></div>
+      <div class="dz-hero-brand" aria-label="DarZ D and Z mark"><span>D&amp;Z</span><small>SO SMOOTH YOU CAN SEE THE STARZ</small></div>
+      <div class="dz-hero-bottom"><span>THE OFFICIAL DARZ WEBSITE</span><span>SO SMOOTH YOU CAN SEE THE STARZ</span></div>
     </section>
     <section class="dz-intro-band">
-      <div><span class="dz-kicker">THIS IS DARZ</span><h2>Good style.<br>Great energy.</h2></div>
-      <p>DarZ is about creating things with personality. Explore the collection, discover the details and make it yours.</p>
+      <div><span class="dz-kicker">ABOUT DARZ</span><h2>A brand with<br>its own direction.</h2></div>
+      <p>DarZ is an independent Australian brand. We’re building it one product at a time, starting with DarZ Wear.</p>
     </section>
     <section class="dz-wear-feature">
-      <div class="dz-wear-art" aria-hidden="true"><div class="dz-wear-art-frame"><span>DARZ</span><b>WEAR</b><i>MAKE YOUR MARK</i><em>✦</em></div></div>
-      <div class="dz-wear-copy"><span class="dz-kicker">THE DARZ COLLECTION</span><h2>Wear the<br><span>journey.</span></h2><p>Find your style with DarZ Wear. Explore the collection and bring a little more colour to the everyday.</p><a class="btn" href="/wear">Explore the collection <span>↗</span></a><small>Products and availability are shown on the DarZ Wear page.</small></div>
+      <div class="dz-wear-art"><div class="dz-wear-art-frame"><span>DARZ</span><b>WEAR</b><i>THE FIRST COLLECTION</i></div></div>
+      <div class="dz-wear-copy"><span class="dz-kicker">NOW INTRODUCING</span><h2>DarZ Wear.</h2><p>Take a look at the first DarZ collection. Browse the products and see what’s available.</p><a class="btn" href="/wear">Shop DarZ Wear <span>→</span></a></div>
     </section>
     <section class="dz-latest-slot"></section>
-    <section class="dz-studio-band"><div><span class="dz-kicker">GET IN TOUCH</span><h2>Let's make something great.</h2><p>Questions, ideas or interested in DarZ? We'd love to hear from you.</p></div><a class="btn" href="/contact">Contact DarZ <span>↗</span></a></section>`;
+    <section class="dz-studio-band"><div><span class="dz-kicker">NEED A HAND?</span><h2>Get in touch.</h2><p>Have a question about DarZ or an order? Send us a message.</p></div><a class="btn" href="/contact">Contact us <span>→</span></a></section>`;
   }
 
   function divisionPage(slug) {
