@@ -988,9 +988,9 @@ input:focus,select:focus,textarea:focus{border-color:#075da5;box-shadow:0 0 0 2p
   white-space:nowrap;
   color:#075da5;
   font-family:Arial,Helvetica,sans-serif;
-  font-size:17px !important;
+  font-size:29px !important;
   line-height:1;
-  letter-spacing:-.7px;
+  letter-spacing:-1.2px;
   font-weight:400;
   transform:none;
 }
@@ -1007,6 +1007,6 @@ input:focus,select:focus,textarea:focus{border-color:#075da5;box-shadow:0 0 0 2p
   }
   .site-header .brand-mark .darz-wordmark,
   .site-footer .brand-mark .darz-wordmark{
-    font-size:16px !important;
+    font-size:26px !important;
   }
 }
