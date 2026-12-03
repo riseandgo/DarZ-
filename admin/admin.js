@@ -102,7 +102,7 @@
   // ---------- Overview ----------
   async function overview() {
     const s = await call(`${OWN}/summary`); const c = s.counts; newEnq = c.enquiriesNew; drawNav("overview");
-    main.innerHTML = head("Overview", `Signed in as ${me.name}. Everything you publish here appears on the public website straight away.`, `<a class="btn primary" href="#studio/new/vehicle">New vehicle design</a><a class="btn" href="#pages/new">New page</a>`) + `
+    main.innerHTML = head("Overview", `Signed in as ${me.name}. Everything you publish here appears on the public website straight away.`, `<a class="btn primary" href="#studio/new/wear">New DarZ Wear product</a><a class="btn" href="#pages/new">New page</a>`) + `
       <div class="grid g4"><div class="stat"><b>${c.productsPublished}</b><span>Published products</span></div><div class="stat"><b>${c.productsDraft}</b><span>Draft designs</span></div><div class="stat"><b>${c.pagesPublished}</b><span>Live pages</span></div><div class="stat"><b>${c.customers}</b><span>Customers</span></div></div>
       <div class="grid g2" style="margin-top:16px"><div class="card"><h3>Recent designs</h3>${s.recentProducts.length ? `<table style="margin-top:10px"><tbody>${s.recentProducts.map(p => `<tr><td><a href="#studio/${p.id}"><b>${esc(p.name)}</b></a><br><small>${esc(p.category)}</small></td><td>${statusPill(p.status)}</td><td><small>${fmtDate(p.updated_at)}</small></td></tr>`).join("")}</tbody></table>` : `<p class="hint">No designs yet. Start in the Design Studio.</p>`}</div>
       <div class="card"><h3>Latest enquiries <small>(${c.enquiriesNew} new)</small></h3>${s.recentEnquiries.length ? s.recentEnquiries.map(e => `<div style="padding:8px 0;border-bottom:1px solid #edf0f3"><b>${esc(e.name)}</b> ${e.status === "new" ? '<span class="pill new">New</span>' : ""}<br><small>${esc(e.topic)} · ${fmtDate(e.created_at)}</small></div>`).join("") : `<p class="hint">No enquiries yet.</p>`}<p><a href="#enquiries">All enquiries →</a></p></div></div>
@@ -112,15 +112,12 @@
   // ---------- Design Studio ----------
   const VEH = [["Engine & drivetrain", ["Engine", "Transmission", "Drivetrain", "Power", "Torque"]], ["Capability", ["Fuel capacity", "Payload", "Towing capacity", "Ground clearance"]], ["Dimensions & weight", ["Dimensions", "Weight"]], ["Safety", ["Safety features"]]];
   const KINDS = {
-    vehicle: { label: "Vehicle", note: "Complete vehicle", category: "Vehicles", specs: VEH }, ute: { label: "Ute", note: "Dual-cab or single-cab", category: "Utes", specs: VEH },
-    suv: { label: "SUV", note: "Wagon or off-road", category: "SUVs", specs: VEH }, car: { label: "Car", note: "Road car", category: "Cars", specs: VEH },
-    engine: { label: "Engine", note: "Powertrain", category: "Engines", specs: [["", ["Configuration", "Displacement", "Aspiration", "Power", "Torque", "Fuel type", "Emissions standard", "Weight"]]] },
-    bullbar: { label: "Bull bar", note: "Front protection", category: "Bull bars", specs: [["", ["Fitment", "Construction", "Winch compatible", "Airbag compatible", "Finish", "Weight"]]] },
-    wheels: { label: "Wheels", note: "Wheels & tyres", category: "Wheels", specs: [["", ["Diameter", "Width", "Bolt pattern", "Offset", "Load rating", "Finish", "Weight"]]] },
-    suspension: { label: "Suspension", note: "Springs, dampers", category: "Suspension", specs: [["", ["Type", "Lift height", "Spring rate", "Damper type", "Load rating", "Fitment"]]] },
-    interior: { label: "Interior", note: "Seats, trim, controls", category: "Interior", specs: [["", ["Fitment", "Material", "Colour", "Features"]]] },
-    accessory: { label: "Accessory", note: "Any other accessory", category: "Accessories", specs: [["", ["Fitment", "Material", "Finish", "Weight", "Warranty"]]] },
-    blank: { label: "Blank design", note: "No preset fields", category: "Other", specs: [] }
+    car: { label: "DarZ Car", note: "Vehicles and future car designs", category: "DarZ Car", specs: VEH },
+    wear: { label: "DarZ Wear", note: "Clothing and apparel", category: "DarZ Wear", specs: [] },
+    scents: { label: "DarZ Scents", note: "Fragrances and scents", category: "DarZ Scents", specs: [] },
+    mini: { label: "DarZ Mini", note: "Toys and mini products", category: "DarZ Mini", specs: [] },
+    gear: { label: "DarZ Gear", note: "Accessories and everyday gear", category: "DarZ Gear", specs: [] },
+    mech: { label: "DarZ Mech", note: "Mechanical parts and equipment", category: "DarZ Mech", specs: [] }
   };
   const kindOfCategory = c => Object.entries(KINDS).find(([, k]) => k.category.toLowerCase() === String(c || "").toLowerCase())?.[0] || (DarZ.isVehicle(c) ? "vehicle" : "accessory");
   const MATERIALS = ["Aluminium", "Stainless steel", "High-strength steel", "Carbon fibre", "Leather", "Fabric", "Rubber", "Plastic", "Glass"];
@@ -131,10 +128,10 @@
 
   async function studioList() {
     const { products } = await call(`${OWN}/products`);
-    main.innerHTML = head("Design Studio", "Create and refine vehicles, components and accessories. Drafts stay private until you publish them.") +
+    main.innerHTML = head("Design Studio", "Create products for each DarZ division. Choose a division below, add its details and publish when it is ready.") +
       `<div class="card" style="margin-bottom:22px"><h3>Start a new design</h3><div class="tpl" style="margin-top:12px">${Object.entries(KINDS).map(([k, v]) => `<button data-new="${k}">${esc(v.label)}<small>${esc(v.note)}</small></button>`).join("")}</div></div>
       <h2 style="margin-bottom:12px">Your designs (${products.length})</h2>` +
-      (products.length ? `<div class="dcards">${products.map(p => `<article class="dcard" style="--accent:${esc(p.colour)}"><div class="dthumb">${thumb(p)}</div><div class="dbody"><div class="row" style="justify-content:space-between">${statusPill(p.status)}<span class="dmeta">${esc(p.category)}</span></div><h3>${esc(p.name)}</h3><div class="dmeta">${esc(p.model || "No model name")} · ${esc(priceText(p))}</div></div><div class="dact"><a class="btn sm primary" href="#studio/${p.id}">Edit</a><button class="btn sm" data-dup="${p.id}">Duplicate</button><button class="btn sm danger" data-del="${p.id}" data-name="${esc(p.name)}">Delete</button></div></article>`).join("")}</div>` : `<div class="empty">No designs yet. Choose a type above to create your first one.</div>`);
+      (products.length ? `<div class="dcards">${products.map(p => `<article class="dcard" style="--accent:${esc(p.colour)}"><div class="dthumb">${thumb(p)}</div><div class="dbody"><div class="row" style="justify-content:space-between">${statusPill(p.status)}<span class="dmeta">${esc(p.category)}</span></div><h3>${esc(p.name)}</h3><div class="dmeta">${esc(p.model || "No model name")} · ${esc(priceText(p))}</div></div><div class="dact"><a class="btn sm primary" href="#studio/${p.id}">Edit</a><button class="btn sm" data-dup="${p.id}">Duplicate</button><button class="btn sm danger" data-del="${p.id}" data-name="${esc(p.name)}">Delete</button></div></article>`).join("")}</div>` : `<div class="empty">No products yet. Choose a DarZ division above to create your first one.</div>`);
     main.querySelectorAll("[data-new]").forEach(b => b.onclick = () => go(`studio/new/${b.dataset.new}`));
     main.querySelectorAll("[data-dup]").forEach(b => b.onclick = async () => { try { const r = await call(`${OWN}/products/${b.dataset.dup}/duplicate`, { method: "POST", body: {} }); toast(r.message); go(`studio/${r.product.id}`); } catch (e) { fail(e); } });
     main.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { if (!await confirmBox({ title: "Delete this design?", body: `“${b.dataset.name}” will be permanently deleted, including its public page if published. This cannot be undone.` })) return; try { toast((await call(`${OWN}/products/${b.dataset.del}`, { method: "DELETE" })).message); studioList(); } catch (e) { fail(e); } });
