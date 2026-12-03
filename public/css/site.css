@@ -714,3 +714,8 @@ input,select,textarea{border-radius:2px}
  .brand-mark span{font-size:18px}
  .brand-name{font-size:27px}
 }
+
+
+/* Give the DarZ logo lettering a little more breathing room */
+.brand-mark span{letter-spacing:-.2px}
+.brand-name{letter-spacing:.015em}
