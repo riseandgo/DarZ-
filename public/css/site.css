@@ -674,3 +674,43 @@ input,select,textarea{border-radius:2px}
  .dz-division-hero{padding:60px 22px}
  .dz-division-detail{grid-template-columns:1fr}
 }
+
+
+/* DarZ signature oval — custom, compact lettering */
+.brand-mark{
+  width:68px;height:46px;flex:0 0 68px;
+  border:2px solid #fff;
+  outline:2px solid #0756a5;
+  outline-offset:-5px;
+  border-radius:50%;
+  background:#0756a5;
+  box-shadow:0 2px 0 #063d78;
+}
+.brand-mark span{
+  display:block;
+  font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  font-size:21px;
+  font-weight:900;
+  font-style:italic;
+  line-height:1;
+  letter-spacing:-1.5px;
+  transform:skewX(-7deg);
+  color:#fff;
+  text-shadow:0 1px 0 #063d78;
+}
+.brand-name{
+  font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  font-size:32px;
+  font-weight:900;
+  font-style:italic;
+  letter-spacing:-.045em;
+  text-transform:uppercase;
+}
+.brand-tag{letter-spacing:.075em}
+.site-footer .brand-mark{background:#fff;outline-color:#fff;box-shadow:none}
+.site-footer .brand-mark span{color:#0756a5;text-shadow:none}
+@media(max-width:650px){
+ .brand-mark{width:58px;height:40px;flex-basis:58px}
+ .brand-mark span{font-size:18px}
+ .brand-name{font-size:27px}
+}
