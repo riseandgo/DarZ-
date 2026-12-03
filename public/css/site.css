@@ -961,3 +961,52 @@ input:focus,select:focus,textarea:focus{border-color:#075da5;box-shadow:0 0 0 2p
     padding:4px 7px;
   }
 }
+
+
+/* Keep the complete DarZ name comfortably inside the oval */
+.site-header .brand-mark,
+.site-footer .brand-mark{
+  width:88px !important;
+  height:54px !important;
+  flex:0 0 88px !important;
+  box-sizing:border-box;
+  padding:0 !important;
+  display:flex !important;
+  align-items:center;
+  justify-content:center;
+  border:2px solid #075da5 !important;
+  outline:0 !important;
+  border-radius:50% !important;
+  background:#fff !important;
+  box-shadow:none !important;
+  overflow:hidden !important;
+  transform:none !important;
+}
+.site-header .brand-mark .darz-wordmark,
+.site-footer .brand-mark .darz-wordmark{
+  display:block;
+  white-space:nowrap;
+  color:#075da5;
+  font-family:Arial,Helvetica,sans-serif;
+  font-size:23px;
+  line-height:1;
+  letter-spacing:-1.4px;
+  font-weight:400;
+  transform:scaleX(.92);
+}
+.site-header .brand-mark .darz-wordmark b,
+.site-footer .brand-mark .darz-wordmark b{
+  font-weight:800;
+}
+@media(max-width:700px){
+  .site-header .brand-mark,
+  .site-footer .brand-mark{
+    width:80px !important;
+    height:49px !important;
+    flex-basis:80px !important;
+  }
+  .site-header .brand-mark .darz-wordmark,
+  .site-footer .brand-mark .darz-wordmark{
+    font-size:21px;
+  }
+}
