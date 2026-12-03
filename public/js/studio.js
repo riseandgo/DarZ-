@@ -18,34 +18,25 @@
     return `<section class="dz-home-hero">
       <div class="dz-hero-grid" aria-hidden="true"></div>
       <div class="dz-home-copy">
-        <span class="dz-kicker">INTRODUCING DARZ · CHAPTER ONE</span>
-        <h1>THE NEXT<br>CHAPTER<br><span>STARTS HERE.</span></h1>
-        <p>One brand. Six directions. A growing collection of things made to be part of the journey — starting with DarZ Wear.</p>
-        <div class="dz-hero-actions"><a class="btn" href="/wear">Discover DarZ Wear <span>↗</span></a><a class="btn btn-dark" href="#darz-divisions">Explore the brand</a></div>
+        <span class="dz-kicker">WELCOME TO DARZ</span>
+        <h1>MAKE<br>YOUR<br><span>MARK.</span></h1>
+        <p>Fresh style. Bold ideas. A little bit different. Discover DarZ and find your own way to stand out.</p>
+        <div class="dz-hero-actions"><a class="btn" href="/wear">Explore DarZ Wear <span>↗</span></a></div>
         <span class="dz-hero-slogan">SO SMOOTH YOU CAN SEE THE STARZ.</span>
       </div>
-      <div class="dz-orbit" aria-hidden="true"><span>D</span><i>✦</i><b>Z</b><small>EST. IN MOTION</small></div>
-      <div class="dz-hero-bottom"><span>01 — WEAR FIRST</span><span>BUILT AROUND IDEAS</span><span>THE DARZ UNIVERSE</span></div>
+      <div class="dz-orbit" aria-hidden="true"><span>D</span><i>✦</i><b>Z</b><small>MAKE YOUR MARK</small></div>
+      <div class="dz-hero-bottom"><span>WELCOME TO DARZ</span><span>FIND YOUR STYLE</span><span>SO SMOOTH YOU CAN SEE THE STARZ</span></div>
     </section>
     <section class="dz-intro-band">
-      <div><span class="dz-kicker">A BRAND WITH ROOM TO MOVE</span><h2>More than one thing.<br>One unmistakable name.</h2></div>
-      <p>DarZ is a home for ideas across clothing, fragrance, mini creations, accessories, mechanical products and — one day — vehicles. We're building it one chapter at a time, starting with the things we can bring to life first.</p>
+      <div><span class="dz-kicker">THIS IS DARZ</span><h2>Good style.<br>Great energy.</h2></div>
+      <p>DarZ is about creating things with personality. Explore the collection, discover the details and make it yours.</p>
     </section>
     <section class="dz-wear-feature">
-      <div class="dz-wear-art" aria-hidden="true"><div class="dz-wear-art-frame"><span>DARZ</span><b>WEAR</b><i>COLLECTION 001</i><em>✦</em></div></div>
-      <div class="dz-wear-copy"><span class="dz-kicker">THE FIRST CHAPTER · COLLECTION 001</span><h2>Wear the<br><span>journey.</span></h2><p>DarZ starts with Wear. Explore the first collection, find your style and be part of the brand from the beginning.</p><a class="btn" href="/wear">Explore the collection <span>↗</span></a><small>Products and availability are shown on the DarZ Wear page.</small></div>
-    </section>
-    <section class="dz-divisions" id="darz-divisions">
-      <div class="dz-section-head"><span class="dz-kicker">THE DARZ UNIVERSE</span><h2>Six divisions.<br>One direction.</h2><p>Each division has its own purpose. We're following a clear launch order and growing at a pace we can stand behind.</p></div>
-      <div class="dz-division-grid">${divisions.map((d,i)=>`<a class="dz-division-card ${d.live?'is-live':''}" href="/${d.slug}">
-        <span class="dz-division-no">0${i+1} / ${d.live?'NOW':'UP NEXT'}</span><h3>${d.name}</h3><p>${d.desc}</p><span class="dz-status">${d.live?'Explore the collection ↗':d.status+' ↗'}</span>
-      </a>`).join("")}</div>
+      <div class="dz-wear-art" aria-hidden="true"><div class="dz-wear-art-frame"><span>DARZ</span><b>WEAR</b><i>MAKE YOUR MARK</i><em>✦</em></div></div>
+      <div class="dz-wear-copy"><span class="dz-kicker">THE DARZ COLLECTION</span><h2>Wear the<br><span>journey.</span></h2><p>Find your style with DarZ Wear. Explore the collection and bring a little more colour to the everyday.</p><a class="btn" href="/wear">Explore the collection <span>↗</span></a><small>Products and availability are shown on the DarZ Wear page.</small></div>
     </section>
     <section class="dz-latest-slot"></section>
-    <section class="dz-roadmap"><div class="dz-roadmap-head"><span class="dz-kicker">THE PLAN</span><h2>One step at a time.</h2><p>We have a big vision. The launch plan keeps the focus on making each chapter count.</p></div>
-      <ol class="dz-roadmap-list">${divisions.map((d,i)=>`<li class="${d.live?'current':''}"><span class="dz-roadmap-no">0${i+1}</span><div><b>${d.name}</b><small>${d.live?'First launch':i===1?'Next announcement':i===5?'Long-term ambition':'Planned chapter'}</small></div><span class="dz-roadmap-state">${d.live?'STARTING HERE':d.status.toUpperCase()}</span></li>`).join("")}</ol>
-    </section>
-    <section class="dz-studio-band"><div><span class="dz-kicker">FOLLOW THE JOURNEY</span><h2>Be part of what comes next.</h2><p>Questions, ideas or interested in DarZ? We'd love to hear from you.</p></div><a class="btn" href="/contact">Get in touch <span>↗</span></a></section>`;
+    <section class="dz-studio-band"><div><span class="dz-kicker">GET IN TOUCH</span><h2>Let's make something great.</h2><p>Questions, ideas or interested in DarZ? We'd love to hear from you.</p></div><a class="btn" href="/contact">Contact DarZ <span>↗</span></a></section>`;
   }
 
   function divisionPage(slug) {
