@@ -6,6 +6,7 @@ const path = require("node:path");
 const { db, UPLOAD_DIR, SETTING_DEFAULTS, getSettings } = require("./db");
 const { requireOwner } = require("./auth");
 const C = require("./content");
+const sanitizeHtml = require("sanitize-html");
 
 const router = express.Router();
 router.use(requireOwner);
@@ -116,8 +117,45 @@ router.delete("/products/:id", (req, res) => {
 
 // ---------- Pages ----------
 const getPage = id => C.pageFromRow(db.prepare("SELECT * FROM pages WHERE id = ?").get(id));
-router.get("/pages", (req, res) => res.json({ pages: db.prepare("SELECT * FROM pages ORDER BY updated_at DESC, id DESC").all().map(C.pageFromRow) }));
-router.get("/pages/:id", (req, res) => { const p = getPage(idOf(req)); p ? res.json({ page: p }) : bad(res, "Page not found.", 404); });
+
+const BUILTIN_PAGES = [
+  ["home", "Home"], ["vehicles", "Vehicles"], ["wear", "DarZ Wear"],
+  ["scents", "DarZ Scents"], ["mini", "DarZ Mini"], ["gear", "DarZ Gear"],
+  ["mech", "DarZ Mech"], ["carz", "DarZ CarZ"], ["studio", "Design Studio"],
+  ["configure", "Configure"], ["about", "About"], ["contact", "Contact"],
+  ["support", "Support"], ["products", "Products"]
+];
+
+router.get("/pages", (req, res) => {
+  const archived = new Set(db.prepare("SELECT slug FROM archived_builtin_pages").all().map(r => r.slug));
+  const custom = db.prepare("SELECT * FROM pages ORDER BY updated_at DESC, id DESC").all()
+    .map(r => ({ ...C.pageFromRow(r), type: "custom" }));
+  const builtins = BUILTIN_PAGES.map(([slug, title]) => ({
+    id: `builtin:${slug}`, slug: slug === "home" ? "" : slug, builtinSlug: slug,
+    title, type: "builtin", status: "published", navLocation: "none",
+    navLabel: "", navOrder: 0, isArchived: archived.has(slug)
+  }));
+  res.json({ pages: [...custom, ...builtins] });
+});
+
+router.post("/builtin-pages/:slug/archive", (req, res) => {
+  const slug = req.params.slug;
+  if (!BUILTIN_PAGES.some(p => p[0] === slug)) return bad(res, "Built-in page not found.", 404);
+  db.prepare("INSERT OR IGNORE INTO archived_builtin_pages (slug) VALUES (?)").run(slug);
+  res.json({ message: "Built-in page archived. You can restore it at any time." });
+});
+
+router.post("/builtin-pages/:slug/restore", (req, res) => {
+  const slug = req.params.slug;
+  if (!BUILTIN_PAGES.some(p => p[0] === slug)) return bad(res, "Built-in page not found.", 404);
+  db.prepare("DELETE FROM archived_builtin_pages WHERE slug = ?").run(slug);
+  res.json({ message: "Built-in page restored." });
+});
+
+router.get("/pages/:id", (req, res) => {
+  const p = getPage(idOf(req));
+  p ? res.json({ page: p }) : bad(res, "Page not found.", 404);
+});
 
 router.post("/pages", (req, res) => {
   const body = { ...req.body };
@@ -129,6 +167,7 @@ router.post("/pages", (req, res) => {
     .run(v.slug, v.title, v.layout, JSON.stringify(v.blocks), v.navLocation, v.navLabel, v.navOrder);
   res.status(201).json({ page: getPage(r.lastInsertRowid), message: "Draft saved." });
 });
+
 router.put("/pages/:id", (req, res) => {
   const id = idOf(req), cur = getPage(id);
   if (!cur) return bad(res, "Page not found.", 404);
@@ -139,18 +178,21 @@ router.put("/pages/:id", (req, res) => {
     .run(v.slug, v.title, v.layout, JSON.stringify(v.blocks), v.navLocation, v.navLabel, v.navOrder, now(), id);
   res.json({ page: getPage(id), message: cur.status === "published" ? "Saved. The public website has been updated." : "Draft saved." });
 });
+
 router.post("/pages/:id/publish", (req, res) => {
   const id = idOf(req);
   if (!getPage(id)) return bad(res, "Page not found.", 404);
   db.prepare("UPDATE pages SET status='published', published_at=COALESCE(published_at,?), updated_at=? WHERE id=?").run(now(), now(), id);
   res.json({ page: getPage(id), message: "Published. The page is now live." });
 });
+
 router.post("/pages/:id/unpublish", (req, res) => {
   const id = idOf(req);
   if (!getPage(id)) return bad(res, "Page not found.", 404);
   db.prepare("UPDATE pages SET status='draft', updated_at=? WHERE id=?").run(now(), id);
   res.json({ page: getPage(id), message: "Unpublished. The page is now private." });
 });
+
 router.post("/pages/:id/duplicate", (req, res) => {
   const p = getPage(idOf(req));
   if (!p) return bad(res, "Page not found.", 404);
@@ -159,9 +201,27 @@ router.post("/pages/:id/duplicate", (req, res) => {
     .run(uniqueSlug("pages", C.slugify(title)), title, p.layout, JSON.stringify(p.blocks), p.navLabel, p.navOrder);
   res.status(201).json({ page: getPage(r.lastInsertRowid), message: "Duplicated as a private draft." });
 });
+
+router.post("/pages/:id/archive", (req, res) => {
+  const id = idOf(req);
+  if (!getPage(id)) return bad(res, "Page not found.", 404);
+  db.prepare("UPDATE pages SET is_archived=1, updated_at=? WHERE id=?").run(now(), id);
+  res.json({ message: "Page archived. Its content is safe and can be restored." });
+});
+
+router.post("/pages/:id/restore", (req, res) => {
+  const id = idOf(req);
+  if (!getPage(id)) return bad(res, "Page not found.", 404);
+  db.prepare("UPDATE pages SET is_archived=0, updated_at=? WHERE id=?").run(now(), id);
+  res.json({ message: "Page restored." });
+});
+
+// Keep old delete requests safe: archive instead of permanently deleting.
 router.delete("/pages/:id", (req, res) => {
-  const r = db.prepare("DELETE FROM pages WHERE id = ?").run(idOf(req));
-  r.changes ? res.json({ message: "Page deleted." }) : bad(res, "Page not found.", 404);
+  const id = idOf(req);
+  if (!getPage(id)) return bad(res, "Page not found.", 404);
+  db.prepare("UPDATE pages SET is_archived=1, updated_at=? WHERE id=?").run(now(), id);
+  res.json({ message: "Page archived. Its content has not been deleted." });
 });
 
 // ---------- Media library (images only; type is verified from the file's own bytes) ----------
@@ -202,6 +262,106 @@ router.delete("/media/:id", (req, res) => {
   db.prepare("DELETE FROM media WHERE id = ?").run(m.id);
   try { fs.unlinkSync(path.join(UPLOAD_DIR, m.filename)); } catch { /* already gone */ }
   res.json({ message: "Image deleted." });
+});
+
+
+// ---------- Visual Editor (owner-only) ----------
+const validVisualKey = v => typeof v === "string" && /^[a-zA-Z0-9_-]{1,120}$/.test(v);
+const visualFields = new Set(["text", "label", "title", "alt", "href", "src", "styles"]);
+
+
+function cleanVisualContent(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  if (typeof input.html !== "string" || input.html.length > 12000) return null;
+
+  const html = sanitizeHtml(input.html, {
+    allowedTags: [
+      "a","article","aside","b","blockquote","br","caption","cite","code",
+      "dd","del","details","div","dl","dt","em","figcaption","figure",
+      "h1","h2","h3","h4","h5","h6","hr","i","img","li","main","ol",
+      "p","pre","q","s","section","small","span","strong","sub","summary",
+      "sup","table","tbody","td","tfoot","th","thead","tr","u","ul"
+    ],
+    allowedAttributes: {
+      "*": ["class","id","title","role","style","aria-label","aria-hidden",
+            "aria-describedby","aria-labelledby"],
+      "a": ["href","target","rel"],
+      "img": ["src","alt","width","height","loading"]
+    },
+    allowedStyles: {
+      "*": {
+        "color": [/^(#[0-9a-f]{3,8}|[a-z]+|rgba?\([0-9.,%\s]+\))$/i],
+        "background-color": [/^(#[0-9a-f]{3,8}|[a-z]+|rgba?\([0-9.,%\s]+\))$/i],
+        "font-size": [/^[0-9.]+(px|rem|em|%)$/i],
+        "font-weight": [/^(normal|bold|[1-9]00)$/i],
+        "text-align": [/^(left|right|center|justify)$/i],
+        "margin": [/^[0-9a-z.%\s-]+$/i],
+        "padding": [/^[0-9a-z.%\s-]+$/i],
+        "border-radius": [/^[0-9a-z.%\s-]+$/i],
+        "display": [/^(block|inline|inline-block|flex|grid|none)$/i]
+      }
+    },
+    allowedSchemes: ["http","https","mailto","tel"],
+    allowProtocolRelative: false
+  });
+
+  if (!html.trim()) return null;
+  return { html };
+}
+
+router.get("/visual-edits/:pageKey", (req, res) => {
+  if (!validVisualKey(req.params.pageKey)) return bad(res, "Invalid page key.");
+  const rows = db.prepare("SELECT element_key,draft_json,published_json,updated_at,published_at FROM visual_edits WHERE page_key=?")
+    .all(req.params.pageKey);
+  res.json({ edits: rows.map(r => ({
+    elementKey: r.element_key,
+    draft: JSON.parse(r.draft_json),
+    published: r.published_json ? JSON.parse(r.published_json) : null,
+    updatedAt: r.updated_at,
+    publishedAt: r.published_at
+  })) });
+});
+
+router.put("/visual-edits", (req, res) => {
+  const { pageKey, elementKey } = req.body || {};
+  const content = cleanVisualContent(req.body?.content);
+  if (!validVisualKey(pageKey) || !validVisualKey(elementKey) || !content)
+    return bad(res, "Invalid page, element or content. Check the supported fields and try again.");
+
+  const json = JSON.stringify(content);
+  const save = db.transaction(() => {
+    const old = db.prepare("SELECT draft_json FROM visual_edits WHERE page_key=? AND element_key=?").get(pageKey, elementKey);
+    if (old) db.prepare("INSERT INTO visual_edit_revisions (page_key,element_key,content_json,revision_type) VALUES (?,?,?,'draft')")
+      .run(pageKey, elementKey, old.draft_json);
+    db.prepare(`INSERT INTO visual_edits (page_key,element_key,draft_json) VALUES (?,?,?)
+      ON CONFLICT(page_key,element_key) DO UPDATE SET draft_json=excluded.draft_json,updated_at=CURRENT_TIMESTAMP`)
+      .run(pageKey, elementKey, json);
+  });
+  save();
+  res.json({ message: "Draft saved.", content });
+});
+
+router.post("/visual-edits/:pageKey/:elementKey/publish", (req, res) => {
+  const { pageKey, elementKey } = req.params;
+  if (!validVisualKey(pageKey) || !validVisualKey(elementKey)) return bad(res, "Invalid page or element.");
+  const row = db.prepare("SELECT draft_json,published_json FROM visual_edits WHERE page_key=? AND element_key=?").get(pageKey, elementKey);
+  if (!row) return bad(res, "No saved draft exists for this element.", 404);
+  const publish = db.transaction(() => {
+    if (row.published_json) db.prepare("INSERT INTO visual_edit_revisions (page_key,element_key,content_json,revision_type) VALUES (?,?,?,'published')")
+      .run(pageKey, elementKey, row.published_json);
+    db.prepare("UPDATE visual_edits SET published_json=draft_json,published_at=CURRENT_TIMESTAMP WHERE page_key=? AND element_key=?")
+      .run(pageKey, elementKey);
+  });
+  publish();
+  res.json({ message: "Edit published." });
+});
+
+router.get("/visual-edits/:pageKey/:elementKey/history", (req, res) => {
+  const { pageKey, elementKey } = req.params;
+  if (!validVisualKey(pageKey) || !validVisualKey(elementKey)) return bad(res, "Invalid page or element.");
+  const revisions = db.prepare("SELECT id,content_json,revision_type,created_at FROM visual_edit_revisions WHERE page_key=? AND element_key=? ORDER BY id DESC LIMIT 50")
+    .all(pageKey, elementKey);
+  res.json({ revisions: revisions.map(r => ({ id: r.id, content: JSON.parse(r.content_json), type: r.revision_type, createdAt: r.created_at })) });
 });
 
 // ---------- Customer accounts (read + delete customers only; roles can never be changed here) ----------

@@ -8,7 +8,7 @@
     .nav-wrap{max-width:var(--max);margin:auto;min-height:76px;padding:0 28px;display:flex;align-items:center;gap:32px}
     .brand{display:flex;align-items:center;gap:11px;text-decoration:none;flex-shrink:0}
     .brand-mark{width:54px;height:42px;display:grid;place-items:center;border:1px solid #dce1e7;border-radius:5px;background:linear-gradient(145deg,#f8fafc 0%,#aeb6c0 42%,#eef1f4 58%,#737e8b 100%);box-shadow:inset 0 1px 2px #fff9,0 2px 8px #0005}
-    .brand-mark span{font:900 21px/1 "Barlow Condensed",sans-serif;color:#18202a;letter-spacing:-1.5px;text-shadow:0 1px 0 #fff9}
+    .brand-mark span{font:900 17px/1 "Barlow Condensed",sans-serif;color:#18202a;letter-spacing:1px;text-shadow:0 1px 0 #fff9}
     .brand-name{font:900 30px/.9 "Barlow Condensed",sans-serif;letter-spacing:.12em}
     .brand-tag{display:block;color:#b7c0b8;font-size:9px;letter-spacing:.18em;text-transform:uppercase;margin-top:5px}
     .nav-links{display:flex;align-items:center;gap:26px;margin-left:auto}
@@ -204,3 +204,57 @@
 .wear-total{display:flex;justify-content:space-between;border-bottom:1px solid #dfe2e6;padding:15px 0}
 .wear-checkout>p,.wear-payment-note{font-size:12px;color:#68717b;margin-top:15px}
 @media(max-width:700px){.wear-hero{min-height:400px;padding:55px 22px}.wear-hero:after{font-size:250px;top:20px}.wear-section{padding:45px 18px 65px}.wear-heading{align-items:flex-start;flex-direction:column}.wear-bag-layout{grid-template-columns:1fr}.wear-bag-item img{width:82px;height:82px}}
+
+
+/* ===== DarZ brand universe and multi-division studio ===== */
+.dz-home-hero{min-height:650px;background:#111713;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:30px;padding:90px max(28px,calc((100vw - 1220px)/2 + 28px));position:relative;overflow:hidden}
+.dz-home-hero:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#111713 0%,#111713e8 48%,transparent 100%);pointer-events:none}
+.dz-home-copy{position:relative;z-index:2;max-width:670px}.dz-kicker{display:block;color:#8493a5;font-size:10px;font-weight:900;letter-spacing:.2em;text-transform:uppercase;margin-bottom:18px}
+.dz-home-copy h1{font-size:clamp(64px,10vw,132px);line-height:.82}.dz-home-copy h1 span{color:#b8c2ce}.dz-home-copy p{max-width:480px;color:#c2c9d0;font-size:17px;margin:28px 0}
+.dz-home-copy .btn{margin:0 8px 8px 0}.dz-orbit{position:absolute;right:9%;top:50%;transform:translateY(-50%);width:390px;height:390px;border:1px solid #b8c2ce66;border-radius:50%;display:grid;place-items:center;font:900 180px "Barlow Condensed";color:#dce2e8;box-shadow:0 0 0 35px #ffffff08,0 0 0 70px #ffffff05}.dz-orbit i{position:absolute;right:18px;top:35px;color:#dce2e8;font-size:42px}.dz-orbit b{position:absolute;bottom:22px;right:42px;font-size:65px;color:#aeb8c4}
+.dz-divisions{padding:90px 28px;max-width:1276px;margin:auto}.dz-section-head{max-width:700px;margin-bottom:35px}.dz-section-head h2,.dz-studio-band h2{font-size:clamp(40px,6vw,70px)}.dz-section-head p{color:#69746b;margin-top:14px}
+.dz-division-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.dz-division-card{background:#fff;border:1px solid #dce1e5;padding:27px;min-height:220px;text-decoration:none;display:flex;flex-direction:column;transition:transform .2s,border-color .2s}.dz-division-card:hover{transform:translateY(-4px);border-color:#7e8b9a}.dz-division-card.is-live{background:#e9edf1;border-color:#aeb8c4}.dz-division-no{font-size:10px;letter-spacing:.16em;color:#74808d;font-weight:800}.dz-division-card h3{font-size:35px;margin:25px 0 10px}.dz-division-card p{font-size:13px;color:#68717b}.dz-status{margin-top:auto;font-size:10px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:#4e5c6a}
+.dz-studio-band{background:#111713;color:#fff;padding:65px max(28px,calc((100vw - 1220px)/2 + 28px));display:flex;justify-content:space-between;align-items:center;gap:30px}.dz-studio-band p{color:#bdc5cd;margin-top:15px;max-width:480px}
+.dz-division-detail{display:grid;grid-template-columns:1.2fr .8fr;gap:50px;align-items:start}.dz-division-detail h2{font-size:clamp(38px,5vw,60px);margin:15px 0}.dz-division-detail p{color:#68717b;max-width:520px}.dz-type-list{background:#fff;border:1px solid #dce1e5;padding:25px}.dz-type-list>div{padding:13px 0;border-bottom:1px solid #e5e8eb;font-weight:700;font-size:13px}
+.dz-studio-layout{display:grid;grid-template-columns:270px minmax(0,1fr);gap:20px;align-items:start}.dz-tools{background:#fff;border:1px solid #dce1e5;padding:20px;display:grid;gap:9px}.dz-tools label{margin-top:8px}.dz-tools input[type=color]{height:48px;padding:4px}.dz-tool-buttons{display:grid;gap:8px;margin-top:10px}.dz-tool-buttons .btn{width:100%}.dz-small{font-size:11px;color:#6d7882;margin-top:8px}
+.dz-canvas-area{background:#fff;border:1px solid #dce1e5;padding:15px;min-width:0}.dz-canvas-heading,.dz-canvas-foot{display:flex;justify-content:space-between;gap:10px;font-size:10px;letter-spacing:.1em;color:#65717e;text-transform:uppercase;padding:5px 2px 12px}.dz-canvas-heading strong{color:#18202a;font-size:14px}.dz-canvas-area canvas{display:block;width:100%;height:auto;border:1px solid #d9dee3;background:#fff;touch-action:none;cursor:crosshair}.dz-canvas-foot{padding:12px 2px 2px;text-transform:none;letter-spacing:0}.dz-saved{margin-top:65px}.dz-drafts{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:13px}.dz-draft{background:#fff;border:1px solid #dce1e5;padding:12px;min-width:0}.dz-draft img{width:100%;aspect-ratio:1.54;object-fit:contain;background:#f3f4f5}.dz-draft p,.dz-draft small{font-size:12px;color:#6d7882;margin:5px 0}.dz-draft-actions{display:flex;gap:8px;margin-top:10px}.dz-draft-actions button{background:#eef1f4;border:1px solid #cbd2d9;padding:7px 11px;font-size:11px;font-weight:800;cursor:pointer}
+@media(max-width:800px){.dz-orbit{right:-150px;opacity:.25}.dz-home-hero{padding:75px 22px;min-height:590px}.dz-division-grid{grid-template-columns:1fr 1fr}.dz-studio-layout,.dz-division-detail{grid-template-columns:1fr}.dz-studio-band{align-items:flex-start;flex-direction:column}}
+@media(max-width:520px){.dz-division-grid{grid-template-columns:1fr}.dz-canvas-heading{flex-direction:column}.dz-home-copy h1{font-size:64px}}
+
+
+/* DarZ Visual Editor — owner-only editing panel */
+#darz-visual-editor{display:none;position:fixed;z-index:99999;right:18px;top:18px;width:min(360px,calc(100vw - 36px));max-height:calc(100vh - 36px);overflow:auto;background:#17191c;color:#f5f5f5;border:1px solid #555;border-radius:12px;box-shadow:0 12px 48px #0009;font:14px/1.4 Arial,sans-serif}
+#darz-visual-editor.open{display:block}
+#darz-visual-editor .dve-head{display:flex;align-items:center;justify-content:space-between;padding:13px 16px;border-bottom:1px solid #444}
+#darz-visual-editor .dve-head button{font-size:24px;background:none;color:#fff;border:0;cursor:pointer}
+#darz-visual-editor .dve-body{padding:14px;display:grid;gap:10px}
+#darz-visual-editor label{display:grid;gap:5px;color:#ddd;font-size:12px}
+#darz-visual-editor input,#darz-visual-editor textarea,#darz-visual-editor select{box-sizing:border-box;width:100%;padding:9px;border:1px solid #555;border-radius:6px;background:#24272b;color:#fff;font:14px Arial,sans-serif}
+#darz-visual-editor textarea{resize:vertical}
+#darz-visual-editor .dve-style-title{font-weight:bold;padding-top:8px;border-top:1px solid #444}
+#darz-visual-editor .dve-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:6px}
+#darz-visual-editor .dve-actions button{padding:9px 12px;border:0;border-radius:6px;background:#eee;color:#111;font-weight:bold;cursor:pointer}
+#darz-visual-editor .dve-actions button[data-action="publish"]{background:#d9a441}
+#darz-visual-editor .dve-status{margin:0;color:#f1c66b;min-height:18px}
+#darz-visual-editor small{color:#aaa}
+[data-vkey]{outline-offset:3px}
+body:has(#darz-visual-editor.open) #app [data-vkey]:hover{outline:1px dashed #d9a441;cursor:context-menu}
+
+/* DarZ direct HTML editor */
+#darz-visual-editor .dve-code {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 360px;
+  resize: vertical;
+  padding: 12px;
+  font-family: monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre;
+  tab-size: 2;
+  color: #e8e8e8;
+  background: #171717;
+  border: 1px solid #555;
+  border-radius: 6px;
+}

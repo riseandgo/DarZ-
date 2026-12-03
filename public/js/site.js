@@ -5,7 +5,7 @@
   const app = $("#app");
   const S = DarZStatic;
   let setupOpen = false, me = null, site = null, serverDown = false, renderToken = 0;
-  const DEFAULT_SITE = { settings: { slogan: "So smooth you can see the starz", heroText: "", footerBlurb: "An Australian automotive venture exploring rugged, reliable and configurable 4x4 vehicles.", contactEmail: "", contactPhone: "", announcement: "" }, nav: { main: [], footer: [] }, categories: [] };
+  const DEFAULT_SITE = { settings: { slogan: "So smooth you can see the starz", heroText: "", footerBlurb: "One Australian brand exploring clothing, fragrance, toys, accessories, mechanical ideas and vehicles.", contactEmail: "", contactPhone: "", announcement: "" }, nav: { main: [], footer: [] }, categories: [] };
 
   const go = (href, replace) => { history[replace ? "replaceState" : "pushState"](null, "", href); render(); };
   DarZ.go = go;
@@ -32,13 +32,21 @@
     ban.textContent = msg || ""; ban.classList.toggle("hidden", !msg); ban.classList.toggle("banner-warn", serverDown);
     if (!msg && setupOpen && !me) { ban.innerHTML = 'Welcome! Create your owner account to start managing DarZ: <a href="/setup" style="color:#fff;text-decoration:underline">First-time setup</a>'; ban.classList.remove("hidden"); }
     document.querySelectorAll(".brand-tag").forEach(t => t.textContent = st.slogan);
-    const links = [["/", "Home"], ["/vehicles", "Vehicles"], ["/wear", "DarZ Wear"]];
-    if (s.categories.length) links.push(["/products", "Products"]);
-    links.push(["/configure", "Configure"], ["/about", "Our approach"], ["/contact", "Contact"], ["/support", "Support"], ...s.nav.main.map(l => [l.href, l.label]));
+    const archived = new Set(s.archivedBuiltins || []);
+    const visible = (slug) => !archived.has(slug);
+    const links = [["/", "Home", "home"], ["/wear", "Wear", "wear"], ["/scents", "Scents", "scents"], ["/mini", "Mini", "mini"], ["/gear", "Gear", "gear"], ["/mech", "Mech", "mech"], ["/carz", "CarZ", "carz"]]
+      .filter(([href, label, slug]) => visible(slug))
+      .map(([href, label]) => [href, label]);
+    if (s.categories.length && visible("products")) links.push(["/products", "Products"]);
+    for (const [slug, label, href] of [["about","About","/about"],["contact","Contact","/contact"],["support","Support","/support"]]) {
+      if (visible(slug)) links.push([href, label]);
+    }
+    links.push(...s.nav.main.filter(l => !["/studio", "/configure"].includes(String(l.href).split("?")[0].replace(/\/$/, ""))).map(l => [l.href, l.label]));
     $("#mainNav").innerHTML = links.map(([h, l]) => `<a href="${esc(h)}">${esc(l)}</a>`).join("");
     $("#navActions").innerHTML = (me?.role === "owner" ? `<a class="btn btn-small" href="/admin">Owner panel</a>` : "") +
-      `<a class="btn btn-small btn-dark" href="/account">${me ? esc(me.name.split(" ")[0]) : "My DarZ"}</a>` + (me?.role === "owner" ? "" : `<a class="btn btn-small" href="/configure">Explore options <span aria-hidden="true">↗</span></a>`);
-    $("#footerLinks").innerHTML = `<h3 style="font-size:18px">Explore</h3><a href="/vehicles">Vehicle concept</a>${s.categories.length ? `<a href="/products">All products</a>` : ""}<a href="/configure">Configuration studio</a><a href="/about">Our approach</a>${s.nav.footer.map(l => `<a href="${esc(l.href)}">${esc(l.label)}</a>`).join("")}`;
+      `<a class="btn btn-small btn-dark" href="/account">${me ? esc(me.name.split(" ")[0]) : "My DarZ"}</a>`;
+    const footerPages = [["wear","DarZ Wear"],["scents","DarZ Scents"],["mini","DarZ Mini"],["gear","DarZ Gear"],["mech","DarZ Mech"],["carz","DarZ CarZ"],["products","All products"],["about","About DarZ"]];
+    $("#footerLinks").innerHTML = `<h3 style="font-size:18px">Explore DarZ</h3>${footerPages.filter(([slug]) => visible(slug) && (slug !== "products" || s.categories.length)).map(([slug,label]) => `<a href="/${slug}">${label}</a>`).join("")}${s.nav.footer.filter(l => !["/studio", "/configure"].includes(String(l.href).split("?")[0].replace(/\/$/, ""))).map(l => `<a href="${esc(l.href)}">${esc(l.label)}</a>`).join("")}`;
     $("#footerCats").innerHTML = `<h3 style="font-size:18px">Get in touch</h3><a href="/contact">General enquiries</a><a href="/support">Customer support</a><a href="/account">Customer account</a>${st.contactEmail ? `<a href="mailto:${esc(st.contactEmail)}">${esc(st.contactEmail)}</a>` : ""}${st.contactPhone ? `<a href="tel:${esc(st.contactPhone.replace(/[^\d+]/g, ""))}">${esc(st.contactPhone)}</a>` : ""}${s.categories.length ? `<h3 style="font-size:18px;margin-top:22px">Products</h3>${s.categories.map(c => `<a href="/products?category=${esc(c.slug)}">${esc(c.name)}</a>`).join("")}` : ""}`;
     $("#footerBlurb").textContent = st.footerBlurb;
   }
@@ -51,7 +59,7 @@
   const notFound = () => notice("Page not found", "That page doesn't exist, or it hasn't been published yet.", `<a class="btn" href="/">Back to home</a>`);
 
   async function homePage() {
-    let html = S.home();
+    let html = DarZStudio.home();
     const st = (site || DEFAULT_SITE).settings;
     if (st.heroText) html = html.replace(/(<div class="hero-copy">[\s\S]*?<\/h1><p>)[^<]*(<\/p>)/, (m, a, b) => a + esc(st.heroText) + b);
     try {
@@ -75,7 +83,7 @@
   }
 
   function accountPage() {
-    return `<div class="page-shell"><div class="page-head" style="text-align:center"><div class="eyebrow" style="justify-content:center">My DarZ</div><h1>Customer account.</h1><p style="margin-left:auto;margin-right:auto">Create an account to manage your details and keep your DarZ enquiries together.</p></div><div class="account-layout"><div class="account-switch" id="accountSwitch"><button class="active" data-mode="login">Sign in</button><button data-mode="register">Create account</button></div><form class="panel" id="accountForm" novalidate><div class="field hidden" id="nameField"><label for="accountName">Full name</label><input id="accountName" name="name" autocomplete="name" maxlength="100"></div><div class="field" style="margin-top:14px"><label for="accountEmail">Email address</label><input id="accountEmail" name="email" type="email" autocomplete="email" maxlength="254"></div><div class="field" style="margin-top:14px"><label for="accountPassword">Password</label><input id="accountPassword" name="password" type="password" autocomplete="current-password"></div><button class="btn" style="margin-top:20px" type="submit" id="accountSubmit">Sign in ↗</button><div class="status" id="accountStatus" role="status" aria-live="polite"></div><p class="small muted" style="margin-top:18px">Use a unique password of at least 12 characters. Your account is managed by DarZ's server and is not stored in your browser.</p></form><div class="panel hidden" id="accountDetails" style="margin-top:18px"></div></div></div>`;
+    return `<div class="page-shell"><div class="page-head" style="text-align:center"><div class="eyebrow" style="justify-content:center">My DarZ</div><h1>My DarZ.</h1><p style="margin-left:auto;margin-right:auto">Create an account to manage your details and keep your DarZ enquiries together.</p></div><div class="account-layout"><div class="account-switch" id="accountSwitch"><button class="active" data-mode="login">Sign in</button><button data-mode="register">Create account</button></div><form class="panel" id="accountForm" novalidate><div class="field hidden" id="nameField"><label for="accountName">Full name</label><input id="accountName" name="name" autocomplete="name" maxlength="100"></div><div class="field" style="margin-top:14px"><label for="accountEmail">Email address</label><input id="accountEmail" name="email" type="email" autocomplete="email" maxlength="254"></div><div class="field" style="margin-top:14px"><label for="accountPassword">Password</label><input id="accountPassword" name="password" type="password" autocomplete="current-password"></div><button class="btn" style="margin-top:20px" type="submit" id="accountSubmit">Sign in ↗</button><div class="status" id="accountStatus" role="status" aria-live="polite"></div><p class="small muted" style="margin-top:18px">Use a unique password of at least 12 characters. Your account is managed by DarZ's server and is not stored in your browser.</p></form><div class="panel hidden" id="accountDetails" style="margin-top:18px"></div></div></div>`;
   }
   function wireAccount() {
     let mode = "login";
@@ -83,7 +91,7 @@
     const showDetails = () => {
       $("#accountForm").classList.add("hidden"); $("#accountSwitch").classList.add("hidden");
       const d = $("#accountDetails"); d.classList.remove("hidden");
-      d.innerHTML = `<h3>Welcome, ${esc(me.name)}</h3><p>${esc(me.email)}</p><p class="small muted">Account type: ${me.role === "owner" ? "Owner" : "Customer"}</p>${me.role === "owner" ? `<p><a class="btn" href="/admin">Open owner panel</a></p>` : ""}<button class="btn btn-ink" id="signOut">Sign out</button><div class="status" id="signOutStatus" role="status"></div>`;
+      d.innerHTML = `<h3>Welcome, ${esc(me.name)}</h3><p>${esc(me.email)}</p>${me.role === "owner" ? `<p><a class="btn" href="/admin">Open owner panel</a></p>` : ""}<button class="btn btn-ink" id="signOut">Sign out</button><div class="status" id="signOutStatus" role="status"></div>`;
       $("#signOut").addEventListener("click", async () => {
         try { await api("/api/auth/logout", { method: "POST", body: {} }); api.resetToken(); me = null; renderChrome(); go("/account", true); }
         catch (e) { $("#signOutStatus").textContent = e.message; }
@@ -130,16 +138,25 @@
   }
 
   // ---------- Router ----------
-  const STATIC = { "/": null, "/vehicles": "vehicles", "/configure": "configure", "/about": "about", "/contact": "contact", "/support": "support" };
+  const STATIC = { "/vehicles": "vehicles", "/about": "about", "/contact": "contact", "/support": "support" };
   async function render() {
     const token = ++renderToken;
     await loadSite(); if (token !== renderToken) return; renderChrome();
     // legacy links from the first version (#vehicles etc.)
     if (location.pathname === "/" && /^#[a-z]+$/.test(location.hash)) { const k = location.hash.slice(1); if (STATIC[`/${k}`] || ["account"].includes(k)) { history.replaceState(null, "", `/${k}`); } }
     const path = location.pathname.replace(/\/+$/, "") || "/";
+    const builtinSlug = path === "/" ? "home" : path.slice(1).split("/")[0];
+    if ((site?.archivedBuiltins || []).includes(builtinSlug)) {
+      app.innerHTML = notFound();
+      document.title = "Page not found — DarZ";
+      markNav(path);
+      return;
+    }
     let html = "", after = () => {}, title = "";
     try {
       if (path === "/") html = await homePage();
+      else if (path === "/studio" || path === "/configure") { html = notFound(); title = "Page not found"; }
+      else if (["/scents","/mini","/gear","/mech","/carz"].includes(path)) { html = DarZStudio.divisionPage(path.slice(1)); title = "DarZ " + path.slice(1); }
       else if (STATIC[path]) { html = S[STATIC[path]](); title = STATIC[path]; after = () => { if (path === "/configure") S.wireConfig(); if (path === "/contact") { S.wireContact(); const subj = new URLSearchParams(location.search).get("subject"); if (subj) { $("#contactTopic").value = "Product enquiry"; $("#contactMessage").value = `I'd like to know more about: ${subj}\n\n`; } } }; }
       else if (path === "/account") { html = accountPage(); after = wireAccount; title = "My DarZ"; }
       else if (path === "/setup") { html = await setupPage(); after = wireSetup; title = "Setup"; }
@@ -165,6 +182,15 @@
     markNav(path);
     $("#mainNav").classList.remove("open"); $("#menuToggle").setAttribute("aria-expanded", "false");
     window.scrollTo(0, 0); after();
+    if (window.DarZVisualEditor) {
+      const pageKey = path === "/" ? "home"
+        : path === "/products" ? "products"
+        : path.startsWith("/products/") ? "product-" + path.split("/")[2]
+        : ["/wear","/scents","/mini","/gear","/mech","/carz","/about","/contact","/support","/vehicles"].includes(path) ? path.slice(1)
+        : path.startsWith("/account") || path.startsWith("/setup") ? null
+        : "page-" + path.slice(1).replace(/[^a-z0-9_-]/gi, "-");
+      if (pageKey) window.DarZVisualEditor.init({ isOwner: me?.role === "owner", pageKey });
+    }
   }
 
   $("#menuToggle").addEventListener("click", () => { const n = $("#mainNav"), open = !n.classList.contains("open"); n.classList.toggle("open", open); $("#menuToggle").setAttribute("aria-expanded", String(open)); });

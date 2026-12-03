@@ -279,13 +279,60 @@
   const navText = p => NAVS.find(n => n[0] === p.navLocation)[1];
   async function pageList() {
     const { pages } = await call(`${OWN}/pages`);
-    main.innerHTML = head("Page Manager", "Create any new website page — no code needed.", `<a class="btn primary" href="#pages/new">New page</a>`) +
-      (pages.length ? `<div class="tablewrap"><table><thead><tr><th>Page</th><th>Address</th><th>Menu</th><th>Status</th><th>Updated</th><th>Actions</th></tr></thead><tbody>${pages.map(p => `<tr><td><a href="#pages/${p.id}"><b>${esc(p.title)}</b></a></td><td>/${esc(p.slug)}</td><td>${esc(navText(p))}</td><td>${statusPill(p.status)}</td><td><small>${fmtDate(p.updatedAt)}</small></td><td><div class="row"><a class="btn sm" href="#pages/${p.id}">Edit</a>${p.status === "published" ? `<button class="btn sm" data-un="${p.id}">Unpublish</button><a class="btn sm" href="/${esc(p.slug)}" target="_blank" rel="noopener">View</a>` : `<button class="btn sm good" data-pub="${p.id}">Publish</button>`}<button class="btn sm" data-dup="${p.id}">Duplicate</button><button class="btn sm danger" data-del="${p.id}" data-name="${esc(p.title)}">Delete</button></div></td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">No custom pages yet. Press “New page” to create your first.</div>`);
-    const act = async fn => { try { toast((await fn()).message); pageList(); } catch (e) { fail(e); } };
+    const address = p => p.builtinSlug === "home" ? "/" : `/${p.slug}`;
+    const rows = pages.map(p => {
+      const builtin = p.type === "builtin";
+      const archived = Boolean(p.isArchived);
+      const url = address(p);
+      const actions = builtin
+        ? `<button class="btn sm ${archived ? "good" : ""}" data-archive="${esc(p.builtinSlug)}" data-type="builtin" data-state="${archived ? "restore" : "archive"}">${archived ? "Restore" : "Archive"}</button>`
+        : `<a class="btn sm" href="#pages/${p.id}">Edit</a>
+          ${p.status === "published" ? `<button class="btn sm" data-un="${p.id}">Unpublish</button><a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener">View</a>` : `<button class="btn sm good" data-pub="${p.id}">Publish</button>`}
+          <button class="btn sm" data-dup="${p.id}">Duplicate</button>
+          <button class="btn sm ${archived ? "good" : ""}" data-archive="${p.id}" data-type="custom" data-state="${archived ? "restore" : "archive"}">${archived ? "Restore" : "Archive"}</button>`;
+      return `<tr class="page-manager-row ${archived ? "muted" : ""}">
+        <td><b>${esc(p.title)}</b>${builtin ? ` <small>(Built-in)</small>` : ""}${archived ? `<br><small>Archived</small>` : ""}</td>
+        <td>${esc(url)}</td>
+        <td>${builtin ? "Built-in page" : esc(navText(p))}</td>
+        <td>${archived ? `<span class="pill">Archived</span>` : statusPill(p.status)}</td>
+        <td><small>${p.updatedAt ? fmtDate(p.updatedAt) : "Built-in"}</small></td>
+        <td><div class="row page-manager-actions">${actions}</div></td>
+      </tr>`;
+    }).join("");
+
+    main.innerHTML = head("Page Manager", "Manage your website pages. Archive pages to hide them safely — restore them whenever you want.", `<a class="btn primary" href="#pages/new">New page</a>`) +
+      (pages.length ? `<div class="tablewrap page-manager-table"><table><thead><tr><th>Page</th><th>Address</th><th>Menu</th><th>Status</th><th>Updated</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">No pages found.</div>`);
+
+    const act = async fn => {
+      try {
+        const result = await fn();
+        toast(result.message);
+        await pageList();
+      } catch (e) { fail(e); }
+    };
+
     main.querySelectorAll("[data-pub]").forEach(b => b.onclick = () => act(() => call(`${OWN}/pages/${b.dataset.pub}/publish`, { method: "POST", body: {} })));
     main.querySelectorAll("[data-un]").forEach(b => b.onclick = () => act(() => call(`${OWN}/pages/${b.dataset.un}/unpublish`, { method: "POST", body: {} })));
     main.querySelectorAll("[data-dup]").forEach(b => b.onclick = () => act(() => call(`${OWN}/pages/${b.dataset.dup}/duplicate`, { method: "POST", body: {} })));
-    main.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { if (await confirmBox({ title: "Delete this page?", body: `“${b.dataset.name}” will be permanently deleted and removed from the website and its menus. This cannot be undone.` })) act(() => call(`${OWN}/pages/${b.dataset.del}`, { method: "DELETE" })); });
+
+    main.querySelectorAll("[data-archive]").forEach(b => b.onclick = async () => {
+      const restoring = b.dataset.state === "restore";
+      const builtin = b.dataset.type === "builtin";
+      const name = builtin
+        ? pages.find(p => p.builtinSlug === b.dataset.archive)?.title || "this page"
+        : pages.find(p => String(p.id) === b.dataset.archive)?.title || "this page";
+
+      if (!restoring && !await confirmBox({
+        title: "Archive this page?",
+        body: `“${name}” will be hidden from the public website. Its content will be kept, and you can restore it whenever you want.`
+      })) return;
+
+      const endpoint = builtin
+        ? `${OWN}/builtin-pages/${encodeURIComponent(b.dataset.archive)}/${restoring ? "restore" : "archive"}`
+        : `${OWN}/pages/${b.dataset.archive}/${restoring ? "restore" : "archive"}`;
+
+      act(() => call(endpoint, { method: "POST", body: {} }));
+    });
   }
 
   const BLOCKS = { heading: "Heading", paragraph: "Paragraph", image: "Image", button: "Button / link", products: "Product listing", specs: "Specifications", divider: "Divider line" };

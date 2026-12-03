@@ -38,33 +38,33 @@
       <nav class="crumbs" aria-label="Breadcrumb"><a href="/products">Products</a><span>/</span><a href="/products?category=${esc(slug(p.category))}">${esc(p.category)}</a></nav>
       <div class="container product-hero"><div class="gallery"><div class="gallery-main">${main}</div>${thumbs}</div>
         <div class="product-summary">${badge ? `<span class="concept-label">${esc(badge)}</span>` : ""}
-          <h1>${esc(p.name)}</h1>${p.model ? `<div class="model">${esc(p.model)}</div>` : ""}
-          ${p.summary ? `<p class="lead">${esc(p.summary)}</p>` : ""}${priceHtml(p)}
+          <h1 data-vkey="product-name">${esc(p.name)}</h1>${p.model ? `<div class="model">${esc(p.model)}</div>` : ""}
+          ${p.summary ? `<p class="lead" data-vkey="product-summary">${esc(p.summary)}</p>` : ""}${priceHtml(p)}
           <div class="hero-actions"><a class="btn" href="/contact?subject=${subject}">Enquire about this ${isVehicle(p.category) ? "vehicle" : "product"}</a></div></div></div>
       <div class="container product-body">
-        ${p.description ? `<section class="pblock"><h2>Overview</h2><div class="prose">${para(p.description)}</div></section>` : ""}
+        ${p.description ? `<section class="pblock"><h2>Overview</h2><div class="prose" data-vkey="product-description">${para(p.description)}</div></section>` : ""}
         ${(p.components || []).length ? `<section class="pblock"><h2>Components</h2><ul class="component-list">${p.components.map(c => `<li><b>${esc(c.name)}</b>${c.optional ? `<span class="chip">Optional</span>` : ""}${c.description ? `<p>${esc(c.description)}</p>` : ""}</li>`).join("")}</ul></section>` : ""}
         ${(p.materials || []).length ? `<section class="pblock"><h2>Materials</h2><div class="material-grid">${p.materials.map(m => `<article class="material"><h3>${esc(m.name)}</h3>${m.description ? `<p>${esc(m.description)}</p>` : ""}${m.usedIn ? `<span class="used-in">Used in: ${esc(m.usedIn)}</span>` : ""}</article>`).join("")}</div></section>` : ""}
         ${specs ? `<section class="pblock"><h2>Specifications</h2>${specs}</section>` : ""}
       </div></div>`;
   }
 
-  function renderBlock(b, products) {
-    if (b.type === "heading") { const l = [1, 2, 3].includes(b.level) ? b.level : 2; return `<h${l} class="blk-h">${esc(b.text)}</h${l}>`; }
-    if (b.type === "paragraph") return `<div class="prose blk">${para(b.text)}</div>`;
-    if (b.type === "image") { const s = safeImg(b.src); return s ? `<figure class="blk"><img src="${s}" alt="${esc(b.alt)}">${b.caption ? `<figcaption>${esc(b.caption)}</figcaption>` : ""}</figure>` : `<div class="empty blk">Choose an image for this block.</div>`; }
-    if (b.type === "button") return b.label ? `<div class="blk"><a class="btn${b.style === "dark" ? " btn-ink" : ""}" href="${esc(safeHref(b.href))}">${esc(b.label)}</a></div>` : "";
+  function renderBlock(b, products, key) {
+    if (b.type === "heading") { const l = [1, 2, 3].includes(b.level) ? b.level : 2; return `<h${l} class="blk-h" data-vkey="${key}-text">${esc(b.text)}</h${l}>`; }
+    if (b.type === "paragraph") return `<div class="prose blk" data-vkey="${key}-text">${para(b.text)}</div>`;
+    if (b.type === "image") { const s = safeImg(b.src); return s ? `<figure class="blk"><img data-vkey="${key}-image" src="${s}" alt="${esc(b.alt)}">${b.caption ? `<figcaption data-vkey="${key}-caption">${esc(b.caption)}</figcaption>` : ""}</figure>` : `<div class="empty blk">Choose an image for this block.</div>`; }
+    if (b.type === "button") return b.label ? `<div class="blk"><a class="btn${b.style === "dark" ? " btn-ink" : ""}" data-vkey="${key}-button" href="${esc(safeHref(b.href))}">${esc(b.label)}</a></div>` : "";
     if (b.type === "products") {
       let list = products || [];
       if ((b.ids || []).length) list = b.ids.map(id => list.find(p => p.id === id)).filter(Boolean);
       else if (b.category) list = list.filter(p => slug(p.category) === slug(b.category));
-      return `<div class="blk">${b.title ? `<h2 class="blk-h">${esc(b.title)}</h2>` : ""}${productGrid(list.slice(0, b.limit || 12))}</div>`;
+      return `<div class="blk">${b.title ? `<h2 class="blk-h" data-vkey="${key}-title">${esc(b.title)}</h2>` : ""}${productGrid(list.slice(0, b.limit || 12))}</div>`;
     }
     if (b.type === "specs") return `<div class="blk">${b.title ? `<h2 class="blk-h">${esc(b.title)}</h2>` : ""}${(b.rows || []).length ? specTable(b.rows) : `<div class="empty">Add some specification rows.</div>`}</div>`;
     if (b.type === "divider") return `<hr class="blk-hr">`;
     return "";
   }
-  const renderPage = (page, products) => `<div class="page-shell custom-page layout-${esc(page.layout || "standard")}"><div class="custom-inner">${(page.blocks || []).map(b => renderBlock(b, products)).join("") || `<div class="empty">This page has no content yet.</div>`}</div></div>`;
+  const renderPage = (page, products) => `<div class="page-shell custom-page layout-${esc(page.layout || "standard")}"><div class="custom-inner">${(page.blocks || []).map((b, i) => renderBlock(b, products, `block-${i}`)).join("") || `<div class="empty">This page has no content yet.</div>`}</div></div>`;
 
   function wireGallery(root) {
     root.querySelectorAll("[data-thumb]").forEach(b => b.addEventListener("click", () => {

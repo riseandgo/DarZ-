@@ -63,9 +63,17 @@ app.use("/uploads", express.static(UPLOAD_DIR, { maxAge: "7d", dotfiles: "ignore
 
 // Owner pages: the server decides, not the browser. Non-owners never receive these files.
 const ownerPage = (req, res, next) => {
-  const u = auth.currentUser(req);
-  if (!u) return req.path.endsWith(".html") || req.path === "/" || req.accepts("html") ? res.redirect("/account?next=admin") : res.status(401).end();
-  if (u.role !== "owner") return res.status(403).type("text").send("Owner access required.");
+  res.set("Cache-Control", "no-store, private");
+  res.vary("Cookie");
+
+  const user = auth.currentUser(req);
+  const isPageRequest = req.path === "/" || req.path.endsWith(".html");
+
+  if (!user || user.role !== "owner") {
+    if (isPageRequest) return res.redirect(303, "/account?next=admin");
+    return res.status(404).end();
+  }
+
   next();
 };
 app.get("/owner", (req, res) => res.redirect("/admin"));

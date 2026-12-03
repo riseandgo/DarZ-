@@ -77,12 +77,39 @@ CREATE TABLE IF NOT EXISTS media (
   size INTEGER NOT NULL,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS visual_edits (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  page_key TEXT NOT NULL,
+  element_key TEXT NOT NULL,
+  draft_json TEXT NOT NULL DEFAULT '{}',
+  published_json TEXT,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  published_at TEXT,
+  UNIQUE(page_key, element_key)
+);
+CREATE TABLE IF NOT EXISTS visual_edit_revisions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  page_key TEXT NOT NULL,
+  element_key TEXT NOT NULL,
+  content_json TEXT NOT NULL,
+  revision_type TEXT NOT NULL DEFAULT 'draft',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `);
 
-// Additive migration: enquiry status (new / handled)
+// Additive migrations: enquiry status and page archiving
 const enquiryCols = db.prepare("PRAGMA table_info(enquiries)").all().map(c => c.name);
 if (!enquiryCols.includes("status")) db.exec("ALTER TABLE enquiries ADD COLUMN status TEXT NOT NULL DEFAULT 'new'");
+
+const pageCols = db.prepare("PRAGMA table_info(pages)").all().map(c => c.name);
+if (!pageCols.includes("is_archived")) db.exec("ALTER TABLE pages ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0");
+db.exec(`
+  CREATE TABLE IF NOT EXISTS archived_builtin_pages (
+    slug TEXT PRIMARY KEY,
+    archived_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )
+`);
 
 const SETTING_DEFAULTS = {
   slogan: "So smooth you can see the starz",

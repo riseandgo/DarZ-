@@ -10,7 +10,8 @@ const pubProducts = () => db.prepare("SELECT * FROM products WHERE status='publi
 const catSlug = c => C.slugify(c);
 
 router.get("/site", (req, res) => {
-  const pages = db.prepare("SELECT slug,title,nav_location,nav_label FROM pages WHERE status='published' ORDER BY nav_order, title").all();
+  const pages = db.prepare("SELECT slug,title,nav_location,nav_label FROM pages WHERE status='published' AND is_archived=0 ORDER BY nav_order, title").all();
+  const archivedBuiltins = db.prepare("SELECT slug FROM archived_builtin_pages").all().map(r => r.slug);
   const link = p => ({ label: p.nav_label || p.title, href: `/${p.slug}` });
   const cats = new Map();
   for (const p of pubProducts()) { const s = catSlug(p.category); cats.set(s, { name: p.category, slug: s, count: (cats.get(s)?.count || 0) + 1 }); }
@@ -18,8 +19,31 @@ router.get("/site", (req, res) => {
   res.json({
     settings: { slogan: s.slogan, heroText: s.hero_text, footerBlurb: s.footer_blurb, contactEmail: s.contact_email, contactPhone: s.contact_phone, announcement: s.announcement },
     nav: { main: pages.filter(p => ["main", "both"].includes(p.nav_location)).map(link), footer: pages.filter(p => ["footer", "both"].includes(p.nav_location)).map(link) },
+    archivedBuiltins,
     categories: [...cats.values()].sort((a, b) => a.name.localeCompare(b.name))
   });
+});
+
+router.get("/visual-edits/:pageKey", (req, res) => {
+  const pageKey = String(req.params.pageKey || "");
+  if (!/^[a-zA-Z0-9_-]{1,120}$/.test(pageKey)) {
+    return res.status(400).json({ error: "Invalid page key." });
+  }
+
+  const rows = db.prepare(
+    "SELECT element_key, published_json FROM visual_edits WHERE page_key = ? AND published_json IS NOT NULL"
+  ).all(pageKey);
+
+  const edits = {};
+  for (const row of rows) {
+    try {
+      edits[row.element_key] = JSON.parse(row.published_json);
+    } catch {
+      // Ignore invalid saved data.
+    }
+  }
+
+  res.json({ edits });
 });
 
 router.get("/products", (req, res) => {
@@ -32,7 +56,7 @@ router.get("/products/:slug", (req, res) => {
   row ? res.json({ product: C.productFromRow(row) }) : res.status(404).json({ error: "Product not found." });
 });
 router.get("/pages/:slug", (req, res) => {
-  const row = db.prepare("SELECT * FROM pages WHERE slug = ? AND status='published'").get(req.params.slug);
+  const row = db.prepare("SELECT * FROM pages WHERE slug = ? AND status='published' AND is_archived=0").get(req.params.slug);
   row ? res.json({ page: C.pageFromRow(row), products: pubProducts() }) : res.status(404).json({ error: "Page not found." });
 });
 

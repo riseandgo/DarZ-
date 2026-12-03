@@ -24,7 +24,8 @@ const productFromRow = r => r && ({
 });
 const pageFromRow = r => r && ({
   id: r.id, slug: r.slug, title: r.title, layout: r.layout, blocks: parse(r.blocks_json, []), status: r.status,
-  navLocation: r.nav_location, navLabel: r.nav_label, navOrder: r.nav_order, createdAt: r.created_at, updatedAt: r.updated_at, publishedAt: r.published_at
+  navLocation: r.nav_location, navLabel: r.nav_label, navOrder: r.nav_order, createdAt: r.created_at, updatedAt: r.updated_at, publishedAt: r.published_at,
+  isArchived: Boolean(r.is_archived)
 });
 
 const arr = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
