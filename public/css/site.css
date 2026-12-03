@@ -417,42 +417,35 @@ h1,h2,h3,.display{letter-spacing:-.015em}
 @media(max-width:560px){.dz-latest{padding:65px 18px}.dz-latest .product-grid{grid-template-columns:1fr}}
 
 
-/* DarZ colour story — vibrant, playful and unmistakably oval */
-:root{--dz-coral:#ff5b6e;--dz-orange:#ff9b42;--dz-yellow:#ffd84d;--dz-teal:#35c9bd;--dz-blue:#568bff;--dz-purple:#a77bff}
-.topline{height:4px;background:linear-gradient(90deg,var(--dz-coral),var(--dz-orange),var(--dz-yellow),var(--dz-teal),var(--dz-blue),var(--dz-purple))}
-.brand-mark{width:58px;height:42px;border-radius:50%/50%;border:2px solid #fff;background:linear-gradient(125deg,var(--dz-coral),var(--dz-orange) 28%,var(--dz-yellow) 48%,var(--dz-teal) 70%,var(--dz-blue));box-shadow:0 3px 14px #ff5b6e55,inset 0 1px 2px #ffffffa8}
-.brand-mark span{font:900 18px/1 "Barlow Condensed",sans-serif;letter-spacing:1px;color:#151923;text-shadow:0 1px 0 #ffffff88}
-.brand-name{background:linear-gradient(90deg,#ff7180,#ffb24f,#42cfc2,#79a2ff);-webkit-background-clip:text;background-clip:text;color:transparent}
-.brand-tag{color:#ffb56a}
-.dz-home-hero{background:#171326}
-.dz-home-hero:after{background:radial-gradient(ellipse at 78% 28%,#a77bff55,transparent 30%),radial-gradient(ellipse at 70% 75%,#35c9bd3b,transparent 35%),linear-gradient(115deg,#171326 0%,#242044 58%,#171326 100%)}
-.dz-hero-grid{opacity:.23;background-image:linear-gradient(#ffffff18 1px,transparent 1px),linear-gradient(90deg,#ffffff18 1px,transparent 1px)}
-.dz-home-copy .dz-kicker,.dz-division-hero .dz-kicker{color:#ffd36b}
-.dz-home-copy h1 span{background:linear-gradient(90deg,#ff7888,#ffb64f,#ffe16b,#55d8c8);-webkit-background-clip:text;background-clip:text;color:transparent}
-.dz-home-copy .btn,.dz-wear-copy .btn,.dz-studio-band .btn{background:linear-gradient(100deg,var(--dz-coral),var(--dz-orange),var(--dz-yellow));border:0;color:#171326;box-shadow:0 9px 28px #ff8a6840}
-.dz-home-copy .btn:hover,.dz-wear-copy .btn:hover,.dz-studio-band .btn:hover{filter:saturate(1.15) brightness(1.06);transform:translateY(-2px)}
-.dz-orbit{border:3px solid #ffb45caa;background:linear-gradient(135deg,#ff5b6e22,#a77bff22,#35c9bd22);box-shadow:0 0 0 24px #ffb45c12,0 0 0 60px #a77bff12,0 0 75px #35c9bd30;color:#fff}
-.dz-orbit:before{border:2px dashed #35c9bd88}
-.dz-orbit i{color:#ffd84d}
-.dz-orbit b{color:#ff8190}
-.dz-orbit small{color:#65ded1}
-.dz-hero-bottom{border-color:#ffffff2b;color:#f4c5b7}
-.dz-intro-band .dz-kicker,.dz-section-head .dz-kicker,.dz-roadmap .dz-kicker,.dz-wear-copy .dz-kicker{color:#e26b8a}
-.dz-wear-art{background:radial-gradient(circle at 25% 25%,#ffe98b,#ff9b76 45%,#b17bff 100%)}
-.dz-wear-art-frame{border:2px solid #ffffffc9;outline:2px solid #ffffff80;background:linear-gradient(135deg,#fff8e8e8,#ffdbd9d9);color:#27203b}
-.dz-wear-art-frame span{background:linear-gradient(90deg,#ff536b,#ff9b42,#9a6cff);-webkit-background-clip:text;background-clip:text;color:transparent}
-.dz-wear-copy{background:linear-gradient(140deg,#252044,#192d42 75%,#174b50);position:relative;overflow:hidden}
-.dz-wear-copy:after{content:"";position:absolute;width:260px;height:260px;right:-100px;bottom:-130px;border:2px solid #35c9bd55;border-radius:50%;box-shadow:0 0 0 25px #ffb45c12,0 0 0 55px #a77bff12;pointer-events:none}
-.dz-wear-copy h2 span{color:#ffd36b}
-.dz-divisions{background:linear-gradient(180deg,#fff 0%,#fff7f3 100%)}
-.dz-division-card{border-top:4px solid var(--dz-teal);background:linear-gradient(145deg,#fff,#f4f1ff)}
-.dz-division-card:nth-child(6n+2){border-top-color:var(--dz-coral);background:linear-gradient(145deg,#fff,#fff0ed)}
-.dz-division-card:nth-child(6n+3){border-top-color:var(--dz-orange);background:linear-gradient(145deg,#fff,#fff7e6)}
-.dz-division-card:nth-child(6n+4){border-top-color:var(--dz-blue);background:linear-gradient(145deg,#fff,#eef3ff)}
-.dz-division-card:nth-child(6n+5){border-top-color:var(--dz-purple);background:linear-gradient(145deg,#fff,#f5efff)}
-.dz-division-card.is-live{background:linear-gradient(145deg,#fff1e9,#ffe5e8);border-color:#ff9a8e;border-top-color:var(--dz-coral)}
-.dz-division-card h3{color:#24203b}
-.dz-status{color:#8b4a6b}
-.dz-studio-band{background:linear-gradient(110deg,#211a3d,#253c5d 65%,#17605c)}
-.dz-studio-band .dz-kicker{color:#ffd36b}
-@media(max-width:650px){.brand-mark{width:52px;height:38px}.dz-orbit{border-width:2px}}
+/* DarZ colour direction — confident, clean and restrained */
+:root{--dz-ink:#182433;--dz-blue:#1769aa;--dz-orange:#e87532;--dz-cream:#f5f0e7;--dz-steel:#aeb9c5}
+.topline{height:4px;background:linear-gradient(90deg,#1769aa 0%,#1769aa 72%,#e87532 72%,#e87532 100%)}
+.brand-mark{width:60px;height:42px;border-radius:50%;border:2px solid var(--dz-orange);background:var(--dz-ink);box-shadow:0 3px 12px #18243330,inset 0 1px 0 #ffffff20}
+.brand-mark span{font:900 17px/1 "Barlow Condensed",sans-serif;letter-spacing:.5px;color:#fff}
+.brand-name{color:var(--dz-ink);background:none;-webkit-text-fill-color:currentColor}
+.brand-tag{color:#6c7783}
+.dz-home-hero{background:#182433}
+.dz-home-hero:after{background:radial-gradient(ellipse at 78% 28%,#1769aa45,transparent 32%),radial-gradient(ellipse at 72% 80%,#e8753222,transparent 32%),linear-gradient(115deg,#182433 0%,#23364a 62%,#182433 100%)}
+.dz-hero-grid{opacity:.12;background-image:linear-gradient(#ffffff18 1px,transparent 1px),linear-gradient(90deg,#ffffff18 1px,transparent 1px)}
+.dz-home-copy .dz-kicker,.dz-division-hero .dz-kicker{color:#e9a06f}
+.dz-home-copy h1 span{color:#e87532;background:none;-webkit-text-fill-color:currentColor}
+.dz-home-copy .btn,.dz-wear-copy .btn,.dz-studio-band .btn{background:var(--dz-orange);border:1px solid var(--dz-orange);color:#182433;box-shadow:0 8px 22px #e8753230}
+.dz-home-copy .btn:hover,.dz-wear-copy .btn:hover,.dz-studio-band .btn:hover{background:#f18a4c;transform:translateY(-2px)}
+.dz-orbit{border:2px solid #1769aa99;background:#1769aa18;box-shadow:0 0 0 22px #1769aa12,0 0 0 55px #ffffff08,0 0 65px #1769aa22;color:#fff}
+.dz-orbit:before{border:1px dashed #e8753280}
+.dz-orbit i{color:#e87532}
+.dz-orbit b{color:#fff}
+.dz-orbit small{color:#a9c9e2}
+.dz-hero-bottom{border-color:#ffffff24;color:#c4d0dc}
+.dz-intro-band{background:var(--dz-cream)}
+.dz-intro-band .dz-kicker,.dz-section-head .dz-kicker,.dz-roadmap .dz-kicker,.dz-wear-copy .dz-kicker{color:var(--dz-blue)}
+.dz-wear-art{background:linear-gradient(145deg,#d8e3ec 0%,#b8cbd9 58%,#e8753240 100%)}
+.dz-wear-art-frame{border:1px solid #ffffff;background:#f8f5ef;color:var(--dz-ink);outline:1px solid #18243335}
+.dz-wear-art-frame span{color:var(--dz-blue);background:none;-webkit-text-fill-color:currentColor}
+.dz-wear-copy{background:linear-gradient(135deg,#182433,#203c56);position:relative;overflow:hidden}
+.dz-wear-copy:after{content:"";position:absolute;width:260px;height:260px;right:-100px;bottom:-130px;border:2px solid #e8753250;border-radius:50%;box-shadow:0 0 0 25px #1769aa12,0 0 0 55px #1769aa0b;pointer-events:none}
+.dz-wear-copy h2 span{color:#e87532}
+.dz-studio-band{background:#182433}
+.dz-studio-band .dz-kicker{color:#e9a06f}
+.dz-latest{background:var(--dz-cream)}
+@media(max-width:650px){.brand-mark{width:54px;height:38px}.dz-orbit{border-width:2px}}
