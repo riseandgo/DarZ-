@@ -91,7 +91,7 @@
       else if (sec === "customers") await customers();
       else if (sec === "enquiries") await enquiries();
       else if (sec === "settings") await settingsPage();
-      else if (sec === "code") await DarZCodeStudio.render(main);
+      else if (sec === "code") { dirtyFn = DarZCodeStudio.isDirty; await DarZCodeStudio.render(main); }
       else go("overview");
     } catch (e) { main.innerHTML = `<div class="notice warn">${esc(e.message)}</div>`; }
   }
