@@ -28,7 +28,7 @@
       main.querySelector("#csSave").disabled = true;
       status("Loaded · " + data.size.toLocaleString() + " bytes");
       drawFiles();
-      main.querySelector("#csHistory").innerHTML = "";
+      main.querySelector("#csHistoryList").innerHTML = "";
     } catch (e) { status(e.message); }
   }
   function renderSearch(matches, limited) {
