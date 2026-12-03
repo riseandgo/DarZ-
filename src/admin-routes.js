@@ -369,7 +369,7 @@ router.get("/visual-edits/:pageKey/:elementKey/history", (req, res) => {
 const CODE_ROOT = path.resolve(__dirname, "..", "public");
 const CODE_BACKUPS = path.join(DATA_DIR, "code-studio-backups");
 const CODE_EXTENSIONS = new Set([".html", ".css", ".js"]);
-const CODE_MAX_BYTES = 1024 * 1024;
+const CODE_MAX_BYTES = 180 * 1024;
 const codeHash = value => crypto.createHash("sha256").update(value).digest("hex");
 
 function cleanCodePath(value) {
@@ -461,7 +461,7 @@ router.put("/code/file", (req, res) => {
   const relativePath = cleanCodePath(req.body?.path);
   const content = req.body?.content;
   if (!relativePath || typeof content !== "string") return bad(res, "Choose a valid website file and enter its code.");
-  if (Buffer.byteLength(content, "utf8") > CODE_MAX_BYTES) return bad(res, "Files must be 1 MB or smaller.");
+  if (Buffer.byteLength(content, "utf8") > CODE_MAX_BYTES) return bad(res, "Files must be 180 KB or smaller.");
   const file = resolveCodeFile(relativePath);
   if (!file) return bad(res, "That website file could not be found or is not editable.", 404);
   const current = fs.readFileSync(file.absolute, "utf8");
