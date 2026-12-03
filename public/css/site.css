@@ -719,3 +719,55 @@ input,select,textarea{border-radius:2px}
 /* Give the DarZ logo lettering a little more breathing room */
 .brand-mark span{letter-spacing:-.2px}
 .brand-name{letter-spacing:.015em}
+
+
+/* Refined DarZ identity: clean, confident and deliberately understated */
+.brand-mark{
+  width:72px;
+  height:48px;
+  flex:0 0 72px;
+  border:1px solid rgba(255,255,255,.9);
+  outline:1px solid #0756a5;
+  outline-offset:3px;
+  border-radius:50%;
+  background:#0756a5;
+  box-shadow:none;
+}
+.brand-mark span{
+  display:block;
+  font-family:Arial,Helvetica,sans-serif;
+  font-size:16px;
+  font-weight:700;
+  font-style:normal;
+  line-height:1;
+  letter-spacing:1.8px;
+  transform:none;
+  color:#fff;
+  text-shadow:none;
+}
+.brand-name{
+  font-family:Arial,Helvetica,sans-serif;
+  font-size:29px;
+  font-weight:800;
+  font-style:normal;
+  letter-spacing:.11em;
+  text-transform:uppercase;
+}
+.brand-tag{
+  letter-spacing:.045em;
+  font-weight:500;
+}
+.site-footer .brand-mark{
+  background:#fff;
+  outline-color:#fff;
+  border-color:#0756a5;
+}
+.site-footer .brand-mark span{
+  color:#0756a5;
+}
+@media(max-width:650px){
+  .brand-mark{width:62px;height:42px;flex-basis:62px}
+  .brand-mark span{font-size:14px;letter-spacing:1.5px}
+  .brand-name{font-size:25px;letter-spacing:.09em}
+  .brand-tag{letter-spacing:.025em}
+}
