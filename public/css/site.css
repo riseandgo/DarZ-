@@ -521,3 +521,156 @@ h1,h2,h3,.display{letter-spacing:-.015em}
  .brand-mark{width:66px;height:47px;flex-basis:66px}
  .brand-mark span{font-size:18px}
 }
+
+
+/* DarZ classic automotive direction */
+:root{
+  --dz-ink:#101f35;
+  --dz-blue:#0756a5;
+  --dz-orange:#e87532;
+  --dz-cream:#f4f6f8;
+  --dz-steel:#dce2e8;
+  --paper:#ffffff;
+  --ink:#101f35;
+  --forest:#0756a5;
+  --lime:#0756a5;
+  --max:1280px;
+  --shadow:0 5px 18px #10233b12;
+}
+body{background:#fff;color:#182638;font-family:Arial,Helvetica,sans-serif;line-height:1.55}
+h1,h2,h3,.display{font-family:Arial,Helvetica,sans-serif;letter-spacing:-.035em;line-height:1.08;text-transform:none}
+h1{font-size:clamp(42px,6vw,76px);font-weight:750}
+h2{font-size:clamp(32px,4vw,48px);font-weight:700}
+h3{font-size:23px;font-weight:700}
+.topline{height:4px;background:#0756a5}
+.site-header{background:#fff;color:#101f35;border-bottom:1px solid #dfe4e9;box-shadow:0 2px 8px #10233b08;backdrop-filter:none}
+.nav-wrap{min-height:82px;max-width:1340px}
+.brand{gap:12px}
+.brand-mark{width:62px;height:42px;flex:0 0 62px;border:2px solid #0756a5;border-radius:50%;background:#0756a5;box-shadow:none;transform:none;overflow:hidden}
+.brand-mark:before,.brand-mark:after{display:none}
+.brand-mark span{font:800 16px/1 Arial,Helvetica,sans-serif;letter-spacing:-.08em;color:#fff;text-shadow:none;transform:none}
+.brand-name{font:800 29px/.95 Arial,Helvetica,sans-serif;letter-spacing:-.07em;color:#101f35}
+.brand-tag{font:600 9px Arial,Helvetica,sans-serif;letter-spacing:.08em;color:#697789;text-transform:uppercase}
+.nav-links{gap:27px}
+.nav-links a{font:700 12px Arial,Helvetica,sans-serif;letter-spacing:.045em;color:#24364c}
+.nav-links a:hover,.nav-links a[aria-current=page]{color:#0756a5}
+.menu-toggle{border:1px solid #cbd4de;border-radius:2px;color:#10233b}
+.btn{min-height:48px;padding:0 24px;border:1px solid #0756a5;border-radius:2px;background:#0756a5;color:#fff;font:700 12px Arial,Helvetica,sans-serif;letter-spacing:.035em;text-transform:none;box-shadow:none}
+.btn:hover{background:#064887;border-color:#064887;color:#fff;transform:none}
+.btn-dark,.btn-ink{background:#101f35;border-color:#101f35;color:#fff}
+.btn-dark:hover,.btn-ink:hover{background:#203955}
+.eyebrow,.dz-kicker{font:700 11px Arial,Helvetica,sans-serif;letter-spacing:.12em;color:#0756a5}
+.eyebrow:before{background:#0756a5}
+.page-shell{background:#fff}
+.page-head{margin-bottom:48px}
+.page-head p{font-size:16px;color:#5f6d7c}
+.section{padding:76px 28px}
+.panel,.feature,.option-card,.product-card,.wear-card{border-radius:2px;box-shadow:none}
+.product-card,.dz-division-card,.option-card,.feature{border-radius:2px;box-shadow:none}
+.product-card:hover,.dz-division-card:hover{box-shadow:0 8px 22px #10233b12;transform:translateY(-2px)}
+.product-card{border:1px solid #dce2e8;border-top:1px solid #dce2e8}
+.product-card-img{background:#eef1f4}
+input,select,textarea{border-radius:2px}
+.site-footer{background:#101f35;color:#fff}
+.site-footer a{color:#fff}
+.site-footer .brand-name{color:#fff}
+.site-footer .brand-tag{color:#c3ceda}
+.site-footer .brand-mark{border-color:#fff;background:#fff}
+.site-footer .brand-mark span{color:#0756a5}
+.footer-bottom{border-color:#ffffff28;color:#c3ceda}
+.cta-band{background:#edf2f7}
+.cta-inner .btn{background:#0756a5;border-color:#0756a5;color:#fff}
+
+/* Homepage billboard */
+.dz-home-hero{
+  min-height:590px;position:relative;display:flex;align-items:center;overflow:hidden;
+  padding:85px max(28px,calc((100vw - 1220px)/2 + 28px)) 92px;
+  background:#101f35;color:#fff;
+}
+.dz-home-hero:after{content:"";position:absolute;inset:0;z-index:-1;background:#101f35}
+.dz-hero-grid{display:none}
+.dz-home-copy{max-width:690px;position:relative;z-index:2}
+.dz-home-copy .dz-kicker{color:#b9d8f5;margin-bottom:22px}
+.dz-home-copy h1{font-size:clamp(48px,7vw,88px);line-height:1.02;letter-spacing:-.055em;font-weight:800}
+.dz-home-copy h1 span{color:#80bdf2;background:none;-webkit-text-fill-color:currentColor}
+.dz-home-copy p{max-width:500px;color:#e0e7ef;font-size:17px;line-height:1.7;margin:24px 0 28px}
+.dz-home-copy .btn{background:#fff;border-color:#fff;color:#101f35}
+.dz-home-copy .btn:hover{background:#e8f1fa;border-color:#e8f1fa;color:#101f35}
+.dz-hero-brand{
+  position:absolute;right:max(6%,calc((100vw - 1220px)/2 + 30px));top:50%;transform:translateY(-50%);
+  width:clamp(220px,30vw,390px);height:clamp(220px,30vw,390px);border:2px solid #ffffff35;border-radius:50%;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#fff;
+}
+.dz-hero-brand span{font:900 clamp(68px,10vw,126px)/.9 Arial,Helvetica,sans-serif;letter-spacing:-.1em}
+.dz-hero-brand small{font:700 9px Arial,Helvetica,sans-serif;letter-spacing:.14em;color:#c7d6e5;text-align:center}
+.dz-hero-bottom{padding:16px max(28px,calc((100vw - 1220px)/2 + 28px));border-top:1px solid #ffffff25;color:#c2d0df;font:700 9px Arial,Helvetica,sans-serif;letter-spacing:.12em}
+.dz-intro-band{max-width:1280px;padding:82px 28px;grid-template-columns:1fr 1fr;gap:70px;background:#fff}
+.dz-intro-band .dz-kicker,.dz-section-head .dz-kicker,.dz-wear-copy .dz-kicker{color:#0756a5}
+.dz-intro-band h2{font-size:clamp(36px,4vw,52px);line-height:1.08;margin-top:15px}
+.dz-intro-band>p{font-size:17px;line-height:1.75;color:#5d6b7a}
+.dz-wear-feature{min-height:440px;grid-template-columns:1fr 1fr;background:#edf2f7}
+.dz-wear-art{padding:45px;background:#e5ebf1}
+.dz-wear-art-frame{
+  width:min(100%,440px);aspect-ratio:1.18;border:0;outline:0;box-shadow:none;background:#0756a5;color:#fff;
+  display:flex;flex-direction:column;justify-content:center;padding:42px;
+}
+.dz-wear-art-frame span{font:900 clamp(56px,8vw,100px)/.9 Arial,Helvetica,sans-serif;letter-spacing:-.08em;color:#fff}
+.dz-wear-art-frame b{font:800 clamp(30px,4vw,48px)/1 Arial,Helvetica,sans-serif;letter-spacing:.02em;margin-top:8px}
+.dz-wear-art-frame i{font:700 10px Arial,Helvetica,sans-serif;letter-spacing:.12em;margin-top:28px;color:#d9eafa}
+.dz-wear-copy{padding:65px clamp(32px,6vw,88px);background:#f4f6f8;color:#101f35}
+.dz-wear-copy h2{font-size:clamp(42px,5vw,62px);line-height:1.05;margin:20px 0}
+.dz-wear-copy h2 span{color:#0756a5}
+.dz-wear-copy p{max-width:440px;color:#566678;font-size:16px;line-height:1.75}
+.dz-wear-copy small{color:#718092}
+.dz-studio-band{padding:62px max(28px,calc((100vw - 1220px)/2 + 28px));background:#101f35;display:flex;align-items:center;justify-content:space-between;gap:24px}
+.dz-studio-band .dz-kicker{color:#a9c9e8}
+.dz-studio-band h2{font-size:clamp(34px,4vw,48px);margin:12px 0}
+.dz-studio-band p{color:#d5deea;font-size:15px}
+.dz-studio-band .btn{background:#fff;border-color:#fff;color:#101f35}
+.dz-studio-band .btn:hover{background:#e8f1fa}
+
+/* Division pages and shop cards */
+.dz-division-hero{background:#101f35;color:#fff}
+.dz-division-hero:after{background:#101f35}
+.dz-division-hero .dz-kicker{color:#a9c9e8}
+.dz-division-hero h1{font-size:clamp(48px,7vw,82px);line-height:1.02}
+.dz-division-hero p{color:#dce5ef}
+.dz-division-pill{border:1px solid #ffffff55;color:#fff;border-radius:2px}
+.dz-division-monogram{color:#ffffff12}
+.dz-division-monogram span{color:#ffffff24}
+.dz-division-detail{padding-top:48px;padding-bottom:48px}
+.dz-division-detail h2{font-size:clamp(34px,4vw,48px)}
+.dz-type-list{border:1px solid #dce2e8;border-radius:2px;box-shadow:none}
+.dz-division-footer{background:#edf2f7}
+.dz-division-footer p{font:700 clamp(22px,3vw,32px) Arial,Helvetica,sans-serif;text-transform:none}
+.dz-division-card{background:#fff;border:1px solid #dce2e8;border-top:3px solid #0756a5}
+.dz-division-card.is-live{background:#f4f7fa;border-color:#cbd8e5;border-top-color:#e87532}
+.dz-division-card:after{display:none}
+.dz-division-card h3{font-size:26px}
+.dz-division-card p{color:#5f6d7c}
+.dz-status{color:#0756a5}
+.dz-latest{background:#f4f6f8}
+@media(max-width:900px){
+ .dz-hero-brand{right:3%;opacity:.28}
+ .dz-home-copy{max-width:650px}
+}
+@media(max-width:650px){
+ .nav-wrap{min-height:70px;padding:0 18px}
+ .brand-mark{width:54px;height:38px;flex-basis:54px}
+ .brand-mark span{font-size:14px}
+ .brand-name{font-size:25px}
+ .brand-tag{font-size:8px;letter-spacing:.04em}
+ .dz-home-hero{min-height:590px;padding:76px 22px 94px}
+ .dz-home-copy h1{font-size:clamp(45px,12vw,68px)}
+ .dz-home-copy p{font-size:15px;max-width:360px}
+ .dz-hero-brand{width:220px;height:220px;right:-80px;top:56%;opacity:.18}
+ .dz-hero-bottom{padding:13px 20px;font-size:7px;letter-spacing:.07em}
+ .dz-intro-band{grid-template-columns:1fr;gap:18px;padding:60px 22px}
+ .dz-wear-feature{grid-template-columns:1fr}
+ .dz-wear-art{min-height:300px;padding:28px}
+ .dz-wear-copy{padding:48px 25px}
+ .dz-studio-band{padding:52px 22px;display:block}
+ .dz-studio-band .btn{margin-top:10px}
+ .dz-division-hero{padding:60px 22px}
+ .dz-division-detail{grid-template-columns:1fr}
+}
