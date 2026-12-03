@@ -800,3 +800,122 @@ input,select,textarea{border-radius:2px}
   .brand-mark{width:62px;height:42px;flex-basis:62px}
   .brand-mark span{font-size:22px;letter-spacing:.8px}
 }
+
+
+/* ===== DarZ classic identity system ===== */
+:root{
+  --ink:#10243b;
+  --ink2:#183653;
+  --paper:#ffffff;
+  --white:#ffffff;
+  --muted:#657487;
+  --line:#d9e0e7;
+  --lime:#0866b2;
+  --forest:#07579a;
+  --max:1280px;
+  --shadow:0 8px 24px rgba(16,36,59,.08);
+}
+body{background:#fff;color:#172b40;font-family:Arial,Helvetica,sans-serif;line-height:1.6}
+.site-header{background:#fff;color:#10243b;border-bottom:1px solid #dce3ea;backdrop-filter:none}
+.topline{height:5px;background:#075da5}
+.nav-wrap{min-height:82px}
+.brand{gap:17px}
+.brand-mark{
+  width:82px;height:50px;flex:0 0 82px;
+  display:flex;align-items:center;justify-content:center;
+  padding:6px 8px;background:#075da5;border:2px solid #075da5;
+  outline:1px solid #075da5;outline-offset:3px;border-radius:50%;
+  box-shadow:none;
+}
+.brand-mark .darz-monogram{display:block;width:100%;height:100%;color:#fff;overflow:visible}
+.brand-name{font-family:Arial,Helvetica,sans-serif;font-size:29px;font-weight:800;letter-spacing:.19em;text-transform:uppercase;color:#10243b}
+.brand-tag{font-family:Arial,Helvetica,sans-serif;color:#647487;font-size:9px;letter-spacing:.12em;text-transform:uppercase;margin-top:7px}
+.nav-links{gap:25px}
+.nav-links a{font-family:Arial,Helvetica,sans-serif;color:#233c55;font-size:12px;font-weight:700;letter-spacing:.055em}
+.nav-links a:hover,.nav-links a[aria-current=page]{color:#075da5}
+.nav-links a[aria-current=page]{box-shadow:0 2px 0 #075da5}
+.menu-toggle{color:#10243b;border:1px solid #b9c7d4;border-radius:0}
+.btn,.btn-ink,.cta-inner .btn{
+  background:#075da5;color:#fff;border:1px solid #075da5;
+  border-radius:0;box-shadow:none;font-family:Arial,Helvetica,sans-serif;
+  font-size:12px;font-weight:700;letter-spacing:.07em;
+}
+.btn:hover,.btn-ink:hover,.cta-inner .btn:hover{background:#06477e;color:#fff;border-color:#06477e;transform:none}
+.btn-dark{background:transparent;color:#fff;border-color:#ffffff80;box-shadow:none}
+.eyebrow,.dz-kicker,.wear-kicker{font-family:Arial,Helvetica,sans-serif;letter-spacing:.12em}
+h1,h2,h3,.display{font-family:Arial,Helvetica,sans-serif;letter-spacing:-.025em;text-transform:none;line-height:1.08}
+h1{font-weight:800}
+h2{font-weight:750}
+h3{font-weight:700}
+.section,.page-shell{background:#fff}
+.panel,.feature,.option-card,.product-card,.wear-card,.component-list li,.material{
+  border:1px solid #dce3e9;border-radius:0;box-shadow:none;
+}
+.product-card:hover{box-shadow:0 8px 20px rgba(16,36,59,.08);transform:translateY(-2px)}
+input,select,textarea{border-radius:0;background:#fff;border-color:#cbd5df}
+input:focus,select:focus,textarea:focus{border-color:#075da5;box-shadow:0 0 0 2px #075da51a}
+.site-footer{background:#10243b;color:#fff}
+.footer-grid p,.footer-grid a{color:#c5d0dc}
+.footer-grid a:hover{color:#fff}
+.site-footer .brand-mark{background:#fff;border-color:#fff;outline-color:#fff;box-shadow:none}
+.site-footer .brand-mark .darz-monogram{color:#075da5}
+.site-footer .brand-name{color:#fff}
+.site-footer .brand-tag{color:#c5d0dc}
+.footer-bottom{border-color:#ffffff2b;color:#b5c2d0}
+
+/* Flat, confident homepage — no decorative tech effects */
+.dz-home-hero{
+  min-height:600px;background:#10243b;color:#fff;
+  border-bottom:6px solid #075da5;
+}
+.dz-home-hero:before,.dz-home-hero:after{display:none!important}
+.dz-home-copy h1{font-family:Arial,Helvetica,sans-serif;font-weight:800;letter-spacing:-.045em;line-height:1.02}
+.dz-home-copy h1 span{color:#8fc4ed}
+.dz-home-copy p{color:#d5e0eb;max-width:510px}
+.dz-home-copy .btn{background:#fff;color:#10243b;border-color:#fff}
+.dz-home-copy .btn:hover{background:#e8f1f8;color:#10243b}
+.dz-hero-brand{
+  width:clamp(245px,30vw,380px);height:clamp(150px,19vw,230px);
+  border:2px solid #ffffff55;border-radius:50%;background:transparent;
+  gap:12px;opacity:1;
+}
+.dz-hero-brand span{font:800 clamp(45px,7vw,78px)/1 Arial,Helvetica,sans-serif;letter-spacing:.08em;color:#fff}
+.dz-hero-brand small{font:700 9px Arial,Helvetica,sans-serif;letter-spacing:.16em;color:#d5e0eb}
+.dz-hero-bottom{background:#0b1b2d;border-top:1px solid #ffffff25;color:#d1dce7;font:700 10px Arial,Helvetica,sans-serif;letter-spacing:.12em}
+.dz-intro-band{max-width:1280px;background:#fff;color:#10243b;padding-top:76px;padding-bottom:76px}
+.dz-intro-band h2{font-size:clamp(34px,4vw,52px);line-height:1.12}
+.dz-intro-band>p{color:#536579}
+.dz-wear-feature{background:#f0f4f7}
+.dz-wear-art{background:#e3eaf0}
+.dz-wear-art-frame{background:#075da5;box-shadow:none}
+.dz-wear-art-frame span{font-family:Arial,Helvetica,sans-serif;letter-spacing:.08em}
+.dz-wear-art-frame b{font-family:Arial,Helvetica,sans-serif;letter-spacing:.12em}
+.dz-wear-copy{background:#f0f4f7;color:#10243b}
+.dz-wear-copy h2{font-family:Arial,Helvetica,sans-serif}
+.dz-wear-copy h2 span{color:#075da5}
+.dz-studio-band{background:#10243b;border-top:5px solid #075da5}
+.dz-studio-band h2{font-family:Arial,Helvetica,sans-serif}
+.dz-studio-band .btn{background:#fff;color:#10243b;border-color:#fff}
+.dz-division-hero{background:#10243b;border-bottom:5px solid #075da5}
+.dz-division-hero:before,.dz-division-hero:after{box-shadow:none}
+.dz-division-hero h1{font-family:Arial,Helvetica,sans-serif;font-weight:800;letter-spacing:-.035em}
+.dz-division-monogram{font-family:Arial,Helvetica,sans-serif}
+.dz-division-pill{border-radius:0}
+.dz-division-footer{background:#eef3f7;color:#10243b}
+.dz-division-footer p{font-family:Arial,Helvetica,sans-serif}
+.wear-hero{background:#10243b;border-bottom:5px solid #075da5}
+.wear-hero:after{display:none}
+.wear-hero h1{font-family:Arial,Helvetica,sans-serif;font-weight:800;letter-spacing:-.04em;line-height:.95}
+.wear-note{background:#10243b;border-top:5px solid #075da5}
+.wear-card{border-radius:0}
+@media(max-width:700px){
+  .site-header{background:#fff}
+  .nav-links{background:#fff;border-bottom:1px solid #dce3ea}
+  .nav-links a{color:#233c55}
+  .brand-mark{width:68px;height:43px;flex-basis:68px}
+  .brand-name{font-size:25px;letter-spacing:.16em}
+  .brand-tag{font-size:8px;letter-spacing:.08em}
+  .dz-home-hero{min-height:590px}
+  .dz-hero-brand{width:205px;height:128px;right:-55px;top:58%;opacity:.22}
+  .dz-hero-brand span{font-size:42px}
+}
