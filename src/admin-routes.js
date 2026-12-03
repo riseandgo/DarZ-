@@ -3,7 +3,7 @@ const express = require("express");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
-const { db, UPLOAD_DIR, SETTING_DEFAULTS, getSettings } = require("./db");
+const { db, UPLOAD_DIR, DATA_DIR, SETTING_DEFAULTS, getSettings } = require("./db");
 const { requireOwner } = require("./auth");
 const C = require("./content");
 const sanitizeHtml = require("sanitize-html");
@@ -362,6 +362,152 @@ router.get("/visual-edits/:pageKey/:elementKey/history", (req, res) => {
   const revisions = db.prepare("SELECT id,content_json,revision_type,created_at FROM visual_edit_revisions WHERE page_key=? AND element_key=? ORDER BY id DESC LIMIT 50")
     .all(pageKey, elementKey);
   res.json({ revisions: revisions.map(r => ({ id: r.id, content: JSON.parse(r.content_json), type: r.revision_type, createdAt: r.created_at })) });
+});
+
+
+// ---------- Code Studio (owner-only; public frontend files only) ----------
+const CODE_ROOT = path.resolve(__dirname, "..", "public");
+const CODE_BACKUPS = path.join(DATA_DIR, "code-studio-backups");
+const CODE_EXTENSIONS = new Set([".html", ".css", ".js"]);
+const CODE_MAX_BYTES = 1024 * 1024;
+const codeHash = value => crypto.createHash("sha256").update(value).digest("hex");
+
+function cleanCodePath(value) {
+  if (typeof value !== "string" || !value || value.length > 300 || value.includes("\\") || value.startsWith("/")) return null;
+  const parts = value.split("/");
+  if (parts.some(part => !part || part === "." || part === ".." || part.startsWith("."))) return null;
+  const ext = path.extname(parts[parts.length - 1]).toLowerCase();
+  if (!CODE_EXTENSIONS.has(ext)) return null;
+  return parts.join("/");
+}
+
+function resolveCodeFile(relativePath) {
+  const clean = cleanCodePath(relativePath);
+  if (!clean) return null;
+  let current = CODE_ROOT;
+  for (const part of clean.split("/")) {
+    current = path.join(current, part);
+    let stat;
+    try { stat = fs.lstatSync(current); } catch { return null; }
+    if (stat.isSymbolicLink()) return null;
+  }
+  try {
+    const stat = fs.statSync(current);
+    if (!stat.isFile() || stat.size > CODE_MAX_BYTES) return null;
+    return { absolute: current, stat };
+  } catch { return null; }
+}
+
+function listCodeFiles(dir = CODE_ROOT, prefix = "") {
+  const out = [];
+  let entries;
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return out; }
+  for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+    if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
+    const rel = prefix ? prefix + "/" + entry.name : entry.name;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...listCodeFiles(full, rel));
+    else if (entry.isFile() && CODE_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
+      try {
+        const stat = fs.statSync(full);
+        if (stat.size <= CODE_MAX_BYTES) out.push({ path: rel, size: stat.size, updatedAt: stat.mtime.toISOString() });
+      } catch { /* ignore files that disappear during listing */ }
+    }
+  }
+  return out;
+}
+
+function saveCodeBackup(relativePath, content) {
+  fs.mkdirSync(CODE_BACKUPS, { recursive: true });
+  const id = Date.now().toString(36) + "-" + crypto.randomBytes(5).toString("hex");
+  const backupName = id + ".bak";
+  fs.writeFileSync(path.join(CODE_BACKUPS, backupName), content, { flag: "wx", mode: 0o600 });
+  fs.writeFileSync(path.join(CODE_BACKUPS, id + ".json"), JSON.stringify({
+    id, path: relativePath, size: Buffer.byteLength(content), createdAt: new Date().toISOString(), backupName
+  }), { flag: "wx", mode: 0o600 });
+}
+
+router.get("/code/files", (req, res) => res.json({ files: listCodeFiles() }));
+
+router.get("/code/file", (req, res) => {
+  const relativePath = cleanCodePath(req.query.path);
+  const file = relativePath && resolveCodeFile(relativePath);
+  if (!file) return bad(res, "That website file could not be found or is not editable.", 404);
+  const content = fs.readFileSync(file.absolute, "utf8");
+  res.json({ path: relativePath, content, hash: codeHash(content), size: file.stat.size });
+});
+
+router.get("/code/search", (req, res) => {
+  const q = String(req.query.q || "").trim().slice(0, 100);
+  if (q.length < 2) return bad(res, "Enter at least 2 characters to search.");
+  const needle = q.toLowerCase(), matches = [];
+  for (const file of listCodeFiles()) {
+    if (matches.length >= 250) break;
+    const resolved = resolveCodeFile(file.path);
+    if (!resolved) continue;
+    let lines;
+    try { lines = fs.readFileSync(resolved.absolute, "utf8").split(/\r?\n/); } catch { continue; }
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i].toLowerCase().includes(needle)) {
+        matches.push({ path: file.path, line: i + 1, text: lines[i].trim().slice(0, 240) });
+        if (matches.length >= 250) break;
+      }
+    }
+  }
+  res.json({ matches, limited: matches.length >= 250 });
+});
+
+router.put("/code/file", (req, res) => {
+  const relativePath = cleanCodePath(req.body?.path);
+  const content = req.body?.content;
+  if (!relativePath || typeof content !== "string") return bad(res, "Choose a valid website file and enter its code.");
+  if (Buffer.byteLength(content, "utf8") > CODE_MAX_BYTES) return bad(res, "Files must be 1 MB or smaller.");
+  const file = resolveCodeFile(relativePath);
+  if (!file) return bad(res, "That website file could not be found or is not editable.", 404);
+  const current = fs.readFileSync(file.absolute, "utf8");
+  if (typeof req.body.expectedHash !== "string" || codeHash(current) !== req.body.expectedHash)
+    return bad(res, "This file changed after you opened it. Reload it before saving so you don't overwrite newer changes.", 409);
+  try {
+    saveCodeBackup(relativePath, current);
+    const temp = file.absolute + ".darz-" + crypto.randomBytes(5).toString("hex") + ".tmp";
+    fs.writeFileSync(temp, content, { flag: "wx", mode: file.stat.mode });
+    fs.renameSync(temp, file.absolute);
+    res.json({ message: "Saved. Your website has been updated.", hash: codeHash(content), size: Buffer.byteLength(content) });
+  } catch (e) {
+    return bad(res, "The file could not be saved. " + e.message, 500);
+  }
+});
+
+router.get("/code/history", (req, res) => {
+  const relativePath = cleanCodePath(req.query.path);
+  if (!relativePath) return bad(res, "Choose a valid website file.");
+  let entries = [];
+  try {
+    entries = fs.readdirSync(CODE_BACKUPS).filter(n => n.endsWith(".json")).map(n => {
+      try { return JSON.parse(fs.readFileSync(path.join(CODE_BACKUPS, n), "utf8")); } catch { return null; }
+    }).filter(x => x && x.path === relativePath).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 30);
+  } catch { /* no backups yet */ }
+  res.json({ history: entries.map(({ id, size, createdAt }) => ({ id, size, createdAt })) });
+});
+
+router.post("/code/restore/:id", (req, res) => {
+  const id = String(req.params.id || "");
+  if (!/^[a-z0-9-]{8,60}$/.test(id)) return bad(res, "Invalid backup.");
+  const metaPath = path.join(CODE_BACKUPS, id + ".json");
+  let meta;
+  try { meta = JSON.parse(fs.readFileSync(metaPath, "utf8")); } catch { return bad(res, "Backup not found.", 404); }
+  const file = resolveCodeFile(meta.path);
+  if (!file || typeof meta.backupName !== "string" || path.basename(meta.backupName) !== meta.backupName) return bad(res, "The original website file is no longer available.", 404);
+  let backup;
+  try { backup = fs.readFileSync(path.join(CODE_BACKUPS, meta.backupName), "utf8"); } catch { return bad(res, "Backup file is missing.", 404); }
+  const current = fs.readFileSync(file.absolute, "utf8");
+  try {
+    saveCodeBackup(meta.path, current);
+    const temp = file.absolute + ".darz-" + crypto.randomBytes(5).toString("hex") + ".tmp";
+    fs.writeFileSync(temp, backup, { flag: "wx", mode: file.stat.mode });
+    fs.renameSync(temp, file.absolute);
+    res.json({ message: "Backup restored. The website file has been updated.", hash: codeHash(backup), content: backup });
+  } catch (e) { return bad(res, "The backup could not be restored. " + e.message, 500); }
 });
 
 // ---------- Customer accounts (read + delete customers only; roles can never be changed here) ----------
