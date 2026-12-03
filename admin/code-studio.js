@@ -77,7 +77,7 @@
     } catch (e) { status(e.message); button.disabled = false; }
   }
   async function render(target) {
-    main = target;
+    main = target; activePath = ""; original = ""; currentHash = "";
     main.innerHTML = `
       <div class="page-title"><div><h1>Code Studio</h1><p>Search and edit the actual website files. Only public HTML, CSS and JavaScript files are shown.</p></div></div>
       <div class="notice warn">Saving changes updates the live website immediately. A backup is automatically made before every save. Do not remove code unless you know what it does.</div>
