@@ -129,6 +129,17 @@ async function createQuote(req, res, allowDraft = false) {
 }
 router.post("/checkout/quote", quoteLimiter, (req, res) => createQuote(req, res, false));
 router.post("/owner/checkout/test/quote", requireOwner, quoteLimiter, (req, res) => createQuote(req, res, true));
+router.get("/owner/checkout/test/products", requireOwner, (req, res) => {
+  const rows = db.prepare("SELECT p.slug,p.name,p.status,p.price_aud,l.variants_json FROM products p JOIN printful_product_links l ON l.local_product_id=p.id WHERE p.status IN ('draft','published') ORDER BY p.name").all();
+  const products = rows.map(row => {
+    let variants = [];
+    try { variants = JSON.parse(row.variants_json || "[]"); } catch {}
+    return { slug: row.slug, name: row.name, status: row.status, priceAud: row.price_aud,
+      variants: variants.filter(v => v && v.synced !== false && Number(v.id) > 0 && Number(v.variant_id) > 0)
+        .map(v => ({ id: Number(v.id), size: String(v.size || ""), colour: String(v.color || v.color_name || "") })) };
+  }).filter(product => product.variants.length);
+  res.json({ products });
+});
 
 async function createCheckout(req, res) {
   let orderId = null;
