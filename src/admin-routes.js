@@ -64,6 +64,43 @@ router.get("/printful/status", async (req, res) => {
   } catch (error) { printfulFail(res, error); }
 });
 
+router.get("/printful/synced", async (req, res) => {
+  try {
+    const data = await printfulRequest("/store/products");
+    const imported = new Map(db.prepare("SELECT printful_product_id, local_product_id FROM printful_product_links").all().map(r => [String(r.printful_product_id), Number(r.local_product_id)]));
+    res.json({ products: (data.result || []).map(p => ({ id: p.id, name: p.name, variants: p.variants || 0, synced: p.synced || 0, thumbnail: p.thumbnail_url || p.thumbnail || "", importedProductId: imported.get(String(p.id)) || null })) });
+  } catch (error) { printfulFail(res, error); }
+});
+
+router.post("/printful/import/:id", async (req, res) => {
+  const printfulId = String(req.params.id || "");
+  if (!/^\\d{1,12}$/.test(printfulId)) return bad(res, "Invalid Printful product ID.");
+  const existing = db.prepare("SELECT local_product_id FROM printful_product_links WHERE printful_product_id = ?").get(printfulId);
+  if (existing) return res.json({ product: getProduct(existing.local_product_id), alreadyImported: true, message: "This Printful product is already in DarZ." });
+  try {
+    const data = await printfulRequest("/store/products/" + encodeURIComponent(printfulId));
+    const detail = data.result || {};
+    const syncProduct = detail.sync_product || detail;
+    const variants = Array.isArray(detail.sync_variants) ? detail.sync_variants : [];
+    if (!syncProduct.id || !syncProduct.name) return bad(res, "Printful returned incomplete product details. Refresh the list and try again.", 502);
+    if (!variants.length) return bad(res, "This Printful product has no synced variants yet. Finish syncing it in Printful, then try again.");
+    const name = String(syncProduct.name).trim().slice(0, 120) || "DarZ Wear product";
+    const slug = uniqueSlug("products", C.slugify(name));
+    const sizes = [...new Set(variants.map(v => v.size).filter(Boolean))];
+    const colours = [...new Set(variants.map(v => v.color).filter(Boolean))];
+    const specs = [...(sizes.length ? [{label:"Available sizes",value:sizes.join(", "),group:"Fit & sizing"}] : []), ...(colours.length ? [{label:"Available colours",value:colours.join(", "),group:"Product details"}] : []), {label:"Printful variants",value:String(variants.length),group:"Product details"}];
+    const stamp = now();
+    const create = db.transaction(() => {
+      const result = db.prepare("INSERT INTO products (slug,name,category,model,summary,description,status,price_mode,price_aud,colour,images_json,materials_json,specs_json,components_json,created_at,updated_at) VALUES (?,?,?,?,?, ?,'draft','coming_soon',NULL,'#aeb6c0','[]',?,?,?, ?, ?)")
+        .run(slug,name,"DarZ Wear","Gildan 5000","Imported from your connected Printful store. Check the product details, add product photos and confirm pricing before publishing.","This product is connected to Printful for fulfilment. Review its sizes, colours, artwork and retail pricing before making it available in the DarZ shop.",JSON.stringify(["Cotton"]),JSON.stringify(specs),JSON.stringify([{name:"Printful fulfilment",description:"Orders for this product are intended to be fulfilled by Printful.",optional:false}]),stamp,stamp);
+      db.prepare("INSERT INTO printful_product_links (printful_product_id,local_product_id,thumbnail_url,variants_json) VALUES (?,?,?,?)").run(String(syncProduct.id),Number(result.lastInsertRowid),String(syncProduct.thumbnail_url || syncProduct.thumbnail || ""),JSON.stringify(variants));
+      return Number(result.lastInsertRowid);
+    });
+    const localId = create();
+    res.status(201).json({ product:getProduct(localId), message:"Imported as a private draft. Add photos and confirm pricing before publishing." });
+  } catch (error) { printfulFail(res, error); }
+});
+
 router.get("/printful/catalog", async (req, res) => {
   const q = String(req.query.q || "").trim().toLowerCase().slice(0, 100);
   if (q.length < 2) return bad(res, "Enter at least 2 characters to search the Printful catalogue.");
