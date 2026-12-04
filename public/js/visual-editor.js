@@ -74,7 +74,7 @@
       }
 
       const status = panel.querySelector(".dve-status");
-      const key = action === "publish" && pendingDelete ? pendingDelete : current?.dataset.vkey;
+      const key = action === "publish" && pendingDelete && !current ? pendingDelete : current?.dataset.vkey;
 
       if (action === "delete") {
         if (!current) return;
@@ -104,7 +104,7 @@
 
       try {
         let safeContent;
-        if (pendingDelete && action === "publish") {
+        if (pendingDelete && !current && action === "publish") {
           safeContent = { deleted: true };
         } else {
           const result = await api("/api/owner/visual-edits", {
