@@ -128,7 +128,9 @@
       <p class="wear-payment-note">Secure test-mode checkout. DarZ currently ships to Australian addresses only. Payments are processed by Stripe; paid orders are then sent to Printful for fulfilment.</p></aside></div></section>`;
   }
   async function page(path) {
-    return path === "/wear/bag" ? bagPage() : await shopPage();
+    if (path === "/wear/bag") return bagPage();
+    if (path === "/wear/order-success") return `<section class="wear-section"><span class="wear-kicker">DARZ WEAR · CHECKOUT</span><h1>Thanks for your order.</h1><p>Stripe has returned you to DarZ. We are confirming the payment securely and, once confirmed, preparing your order with Printful.</p><p>Please do not submit the same order again. Your bag has been kept until payment confirmation.</p><a class="btn" href="/wear">Back to DarZ Wear</a></section>`;
+    return await shopPage();
   }
 
   function wire() {
