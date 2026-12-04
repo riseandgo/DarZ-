@@ -206,8 +206,10 @@ async function handleStripeWebhook(req, res) {
   const session = event.data?.object;
   if (!session || session.payment_status !== "paid" || !session.metadata?.order_id) return res.json({ received: true });
   const order = db.prepare("SELECT * FROM orders WHERE id=?").get(session.metadata.order_id);
-  if (!order || order.stripe_session_id !== session.id || order.printful_order_id || order.status === "printful_draft") return res.json({ received: true });
-  db.prepare("UPDATE orders SET status='paid',updated_at=CURRENT_TIMESTAMP WHERE id=?").run(order.id);
+  if (!order || order.stripe_session_id !== session.id || order.printful_order_id) return res.json({ received: true });
+  // Atomically claim fulfilment so Stripe webhook retries cannot create duplicate Printful orders.
+  const claim = db.prepare("UPDATE orders SET status='fulfilment_processing',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status IN ('checkout_created','paid','fulfilment_error')").run(order.id);
+  if (!claim.changes) return res.json({ received: true });
   try {
     const shipping = JSON.parse(order.shipping_json);
     const items = JSON.parse(order.items_json);
