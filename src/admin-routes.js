@@ -78,7 +78,7 @@ router.get("/printful/catalog", async (req, res) => {
 
 router.get("/printful/catalog/:id", async (req, res) => {
   const id = String(req.params.id || "");
-  if (!/^\\d{1,10}$/.test(id)) return bad(res, "Invalid Printful catalogue product ID.");
+  if (!/^\d{1,10}$/.test(id)) return bad(res, "Invalid Printful catalogue product ID.");
   try {
     const data = await printfulRequest(`/products/${id}`);
     const p = data.result?.product || data.result;
