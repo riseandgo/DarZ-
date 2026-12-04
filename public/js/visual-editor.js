@@ -1,7 +1,7 @@
 // DarZ Visual Editor — owner-only HTML editor.
 (() => {
   const api = window.api;
-  let pageKey = "", drafts = {}, published = {}, panel, current = null;
+  let pageKey = "", drafts = {}, published = {}, panel, current = null, pendingDelete = null;
 
   function assignKeys() {
     let i = 0;
@@ -15,7 +15,9 @@
   }
 
   function replaceHtml(el, content, key) {
-    if (!el || !content?.html) return el;
+    if (!el || !content) return el;
+    if (content.deleted === true) { el.remove(); return null; }
+    if (!content.html) return el;
 
     const template = document.createElement("template");
     template.innerHTML = content.html;
@@ -52,6 +54,7 @@
         <div class="dve-actions">
           <button type="button" data-action="save">Save draft</button>
           <button type="button" data-action="publish">Publish</button>
+          <button type="button" data-action="delete" class="dve-delete">Delete element</button>
           <button type="button" data-action="close">Cancel</button>
         </div>
         <p class="dve-status" aria-live="polite"></p>
@@ -70,36 +73,61 @@
         return;
       }
 
-      if (!current) return;
-
       const status = panel.querySelector(".dve-status");
-      const key = current.dataset.vkey;
-      const code = panel.querySelector(".dve-code").value;
+      const key = action === "publish" && pendingDelete ? pendingDelete : current?.dataset.vkey;
 
+      if (action === "delete") {
+        if (!current) return;
+        if (!window.confirm("Delete this element from the page? You can publish the deletion separately.")) return;
+        const deleteKey = current.dataset.vkey;
+        status.textContent = "Saving deletion draft…";
+        try {
+          const result = await api("/api/owner/visual-edits", {
+            method: "PUT",
+            body: { pageKey, elementKey: deleteKey, content: { deleted: true } }
+          });
+          drafts[deleteKey] = result.content;
+          current.remove();
+          current = null;
+          pendingDelete = deleteKey;
+          panel.querySelector(".dve-code").value = "";
+          status.textContent = "Element removed from your preview. Click Publish to make the deletion public.";
+        } catch (err) {
+          status.textContent = err.message || "Couldn't save the deletion.";
+        }
+        return;
+      }
+
+      if (!key || (!current && action !== "publish")) return;
+      const code = current ? panel.querySelector(".dve-code").value : "";
       status.textContent = "Saving…";
 
       try {
-        const result = await api("/api/owner/visual-edits", {
-          method: "PUT",
-          body: { pageKey, elementKey: key, content: { html: code } }
-        });
-
-        const safeContent = result.content;
-        current = replaceHtml(current, safeContent, key);
-        drafts[key] = safeContent;
+        let safeContent;
+        if (pendingDelete && action === "publish") {
+          safeContent = { deleted: true };
+        } else {
+          const result = await api("/api/owner/visual-edits", {
+            method: "PUT",
+            body: { pageKey, elementKey: key, content: { html: code } }
+          });
+          safeContent = result.content;
+          current = replaceHtml(current, safeContent, key);
+          drafts[key] = safeContent;
+        }
 
         if (action === "publish") {
-          await api(
-            `/api/owner/visual-edits/${encodeURIComponent(pageKey)}/${encodeURIComponent(key)}/publish`,
-            { method: "POST" }
-          );
+          await api("/api/owner/visual-edits/" + encodeURIComponent(pageKey) + "/" + encodeURIComponent(key) + "/publish", { method: "POST" });
           published[key] = safeContent;
-          status.textContent = "Published! Visitors can now see this change.";
+          if (pendingDelete === key) pendingDelete = null;
+          status.textContent = safeContent.deleted
+            ? "Deletion published! Visitors will no longer see this element."
+            : "Published! Visitors can now see this change.";
         } else {
           status.textContent = "Draft saved! Only you can see this change.";
         }
 
-        panel.querySelector(".dve-code").value = current.outerHTML;
+        if (current) panel.querySelector(".dve-code").value = current.outerHTML;
       } catch (err) {
         status.textContent = err.message || "Couldn't save the HTML.";
       }
