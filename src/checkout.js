@@ -14,7 +14,7 @@ const checkoutLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 8, standard
 // DarZ Wear retail prices are fixed by size and already include customer delivery.
 function darzWearRetailPrice(size, fallback) {
   const raw = String(size || "").trim().toUpperCase();
-  const match = raw.match(/^(3XL|XXXL|2XL|XXL|XL|LARGE|L|MEDIUM|M|SMALL|S)(?:\\b|$)/);
+  const match = raw.match(/^(3XL|XXXL|2XL|XXL|XL|LARGE|L|MEDIUM|M|SMALL|S)(?:\b|$)/);
   const token = match?.[1] || raw.replace(/[^A-Z0-9]/g, "");
   const prices = {
     S: 39.89, SMALL: 39.89, M: 39.89, MEDIUM: 39.89,
