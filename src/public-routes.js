@@ -6,7 +6,24 @@ const rateLimit = require("express-rate-limit");
 const C = require("./content");
 
 const router = express.Router();
-const pubProducts = () => db.prepare("SELECT * FROM products WHERE status='published' ORDER BY published_at DESC, id DESC").all().map(C.productFromRow);
+const publicProduct = row => {
+  const product = C.productFromRow(row);
+  const link = db.prepare("SELECT variants_json FROM printful_product_links WHERE local_product_id=?").get(row.id);
+  if (!link) return product;
+  let raw = [];
+  try { raw = JSON.parse(link.variants_json || "[]"); } catch { raw = []; }
+  // Only expose the identifiers and option labels needed by the public product selector.
+  product.printfulVariants = raw.filter(v => v && v.id != null).map(v => ({
+    syncVariantId: Number(v.id),
+    catalogVariantId: Number(v.variant_id || 0) || null,
+    size: String(v.size || "").slice(0, 40),
+    colour: String(v.color || v.color_name || "").slice(0, 60),
+    name: String(v.name || "").slice(0, 120),
+    synced: v.synced !== false
+  })).filter(v => Number.isSafeInteger(v.syncVariantId) && v.syncVariantId > 0);
+  return product;
+};
+const pubProducts = () => db.prepare("SELECT * FROM products WHERE status='published' ORDER BY published_at DESC, id DESC").all().map(publicProduct);
 const catSlug = c => C.slugify(c);
 
 router.get("/site", (req, res) => {
@@ -53,7 +70,7 @@ router.get("/products", (req, res) => {
 });
 router.get("/products/:slug", (req, res) => {
   const row = db.prepare("SELECT * FROM products WHERE slug = ? AND status='published'").get(req.params.slug);
-  row ? res.json({ product: C.productFromRow(row) }) : res.status(404).json({ error: "Product not found." });
+  row ? res.json({ product: publicProduct(row) }) : res.status(404).json({ error: "Product not found." });
 });
 router.get("/pages/:slug", (req, res) => {
   const row = db.prepare("SELECT * FROM pages WHERE slug = ? AND status='published' AND is_archived=0").get(req.params.slug);
