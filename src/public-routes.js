@@ -6,6 +6,13 @@ const rateLimit = require("express-rate-limit");
 const C = require("./content");
 
 const router = express.Router();
+
+ // DarZ Wear retail prices are fixed by size and already include customer delivery.
+function darzWearRetailPrice(size, fallback) {
+  const normalized = String(size || "").trim().toUpperCase().replace(/\s+/g, "");
+  const prices = { S: 39.89, M: 39.89, L: 39.89, XL: 39.89, "2XL": 42.89, XXL: 42.89, "3XL": 45.89, XXXL: 45.89 };
+  return Object.prototype.hasOwnProperty.call(prices, normalized) ? prices[normalized] : fallback;
+}
 const publicProduct = row => {
   const product = C.productFromRow(row);
   const link = db.prepare("SELECT variants_json FROM printful_product_links WHERE local_product_id=?").get(row.id);
@@ -19,7 +26,7 @@ const publicProduct = row => {
     size: String(v.size || "").slice(0, 40),
     colour: String(v.color || v.color_name || "").slice(0, 60),
     name: String(v.name || "").slice(0, 120),
-    retailPrice: v.retail_price == null ? null : Number(v.retail_price),
+    retailPrice: darzWearRetailPrice(v.size, v.retail_price == null ? null : Number(v.retail_price)),
     currency: String(v.currency || "AUD").toUpperCase(),
     synced: v.synced !== false
   })).filter(v => Number.isSafeInteger(v.syncVariantId) && v.syncVariantId > 0);
