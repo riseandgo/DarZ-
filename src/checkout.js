@@ -106,7 +106,7 @@ function cents(value) {
   if (!Number.isFinite(n) || n < 0 || n > 100000) throw new Error("A product has an invalid price.");
   return Math.round(n * 100);
 }
-function addressFrom(body) {
+async function addressFrom(body) {
   const name = cleanText(body.name, 100);
   const email = cleanText(body.email, 254).toLowerCase();
   const address1 = cleanText(body.address1, 200);
@@ -121,9 +121,39 @@ function addressFrom(body) {
   const street = /^(?:P\.?\s*O\.?\s*Box\s+\d+|(?:Unit|Apt|Apartment|Shop|Level)\s+[\w/-]+[, ]+)?\d+[A-Za-z]?\s+[A-Za-z][A-Za-z' -]*(?:\s+(?:Street|St|Road|Rd|Drive|Dr|Avenue|Ave|Crescent|Cres|Court|Ct|Close|Cl|Lane|Ln|Way|Parade|Pde|Place|Pl|Terrace|Tce|Circuit|Cct|Boulevard|Bvd|Highway|Hwy))\.?$/i;
   const hasReadableLocality = /[aeiou]/i.test(city) && /^[A-Za-z][A-Za-z .'-]{1,98}$/.test(city);
   if (!name || !validEmail(email) || !street.test(address1) || !hasReadableLocality ||
-      !AU_STATES.has(state) || !/^\\d{4}$/.test(zip) || !postcodeState[state].test(zip)) {
-    throw new Error("Enter a real-looking Australian street address, suburb, matching state and postcode.");
+      !AU_STATES.has(state) || !/^\d{4}$/.test(zip) || !postcodeState[state].test(zip)) {
+    throw new Error("Enter a valid Australian street address, suburb, matching state and postcode.");
   }
+
+  // Verify the complete address against Geoscape's authoritative Australian address data.
+  // Fail closed: never accept an address if verification is unavailable or not an exact match.
+  const apiKey = String(process.env.GEOSCAPE_API_KEY || "").trim();
+  if (!apiKey) throw new Error("Australian address verification is not configured yet. Please contact DarZ support.");
+  let verificationResponse;
+  try {
+    verificationResponse = await fetch("https://api.geoscape.com.au/v1/verify/address/validate/AU", {
+      method: "POST",
+      headers: {
+        Authorization: apiKey,
+        "Content-Type": "application/json",
+        Accept: "application/json"
+      },
+      body: JSON.stringify({ query: [address1, address2, city, state, zip].filter(Boolean).join(", ") }),
+      signal: AbortSignal.timeout(8000)
+    });
+  } catch {
+    throw new Error("We couldn't verify that address right now. Please try again in a moment.");
+  }
+  if (!verificationResponse.ok) {
+    throw new Error("Address verification is temporarily unavailable. Please try again later.");
+  }
+  const verification = await verificationResponse.json().catch(() => null);
+  if (verification?.nextAction !== "ACCEPT") {
+    throw new Error(verification?.nextAction === "ACCEPT_WITH_CHANGES"
+      ? "We found a similar address, but it doesn't exactly match what you entered. Please check the street, suburb, state and postcode."
+      : "We couldn't find that exact Australian street address and suburb. Please check your details.");
+  }
+
   return { name, email, address1, address2, city, state_code: state, country_code: "AU", zip };
 }
 function loadCart(input, allowDraft = false) {
@@ -172,7 +202,7 @@ function loadCart(input, allowDraft = false) {
 
 async function createQuote(req, res, allowDraft = false) {
   try {
-    const shipping = addressFrom(req.body || {});
+    const shipping = await addressFrom(req.body || {});
     const items = loadCart(req.body?.items, allowDraft);
     const subtotal = items.reduce((sum, item) => sum + item.unitCents * item.quantity, 0);
     const result = await printful("/shipping/rates", {
