@@ -1010,3 +1010,48 @@ input:focus,select:focus,textarea:focus{border-color:#075da5;box-shadow:0 0 0 2p
     font-size:26px !important;
   }
 }
+
+/* Tablet navigation: keep the account action visible beside the menu */
+@media(max-width:900px){
+  .site-header .nav-wrap{
+    position:relative;
+    min-height:72px;
+    padding:0 18px;
+    gap:10px;
+  }
+  .site-header .brand{order:1;min-width:0;flex:0 1 auto}
+  .site-header .nav-actions{
+    order:2;
+    display:flex !important;
+    visibility:visible !important;
+    opacity:1 !important;
+    position:static;
+    flex:0 0 auto;
+    margin-left:auto;
+    gap:6px;
+  }
+  .site-header .nav-actions a{display:inline-flex !important;white-space:nowrap}
+  .site-header .menu-toggle{
+    display:block !important;
+    order:3;
+    flex:0 0 auto;
+    margin-left:0;
+    padding:8px 10px;
+  }
+  .site-header .nav-links{
+    display:none;
+    position:absolute;
+    top:100%;
+    left:0;
+    right:0;
+    z-index:30;
+    margin:0;
+    padding:16px 22px 22px;
+    background:#fff;
+    border-bottom:1px solid #dce3ea;
+    flex-direction:column;
+    align-items:flex-start;
+    gap:12px;
+  }
+  .site-header .nav-links.open{display:flex}
+}
