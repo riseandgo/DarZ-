@@ -234,7 +234,8 @@ async function handleStripeWebhook(req, res) {
     const shipping = JSON.parse(order.shipping_json);
     const items = JSON.parse(order.items_json);
     const draft = await printful("/orders", {
-      external_id: "darz-" + order.id,
+      // Printful External IDs are limited to 32 characters; a UUID without hyphens is exactly 32.
+      external_id: order.id.replace(/-/g, ""),
       shipping: order.shipping_method,
       recipient: {
         name: shipping.name, email: shipping.email, address1: shipping.address1,
