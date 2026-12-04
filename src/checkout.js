@@ -11,11 +11,21 @@ const AU_STATES = new Set(["NSW","VIC","QLD","SA","WA","TAS","NT","ACT"]);
 const quoteLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 12, standardHeaders: "draft-8", legacyHeaders: false });
 const checkoutLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 8, standardHeaders: "draft-8", legacyHeaders: false });
 
- // DarZ Wear retail prices are fixed by size and already include customer delivery.
-function darzWearRetailPrice(size, fallback) {
-  const normalized = String(size || "").trim().toUpperCase().replace(/\s+/g, "");
-  const prices = { S: 39.89, M: 39.89, L: 39.89, XL: 39.89, "2XL": 42.89, XXL: 42.89, "3XL": 45.89, XXXL: 45.89 };
-  return Object.prototype.hasOwnProperty.call(prices, normalized) ? prices[normalized] : fallback;
+// DarZ Wear retail prices are fixed by size and already include customer delivery.
+function darzWearRetailPrice(size) {
+  const normalized = String(size || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const aliases = {
+    S: ["S", "SMALL"],
+    M: ["M", "MEDIUM"],
+    L: ["L", "LARGE"],
+    XL: ["XL", "EXTRALARGE"],
+    "2XL": ["2XL", "XXL", "2X", "XXLARGE"],
+    "3XL": ["3XL", "XXXL", "3X", "XXXLARGE"]
+  };
+  for (const [key, names] of Object.entries(aliases)) {
+    if (names.includes(normalized)) return ({ S:39.89, M:39.89, L:39.89, XL:39.89, "2XL":42.89, "3XL":45.89 })[key];
+  }
+  throw new Error("This shirt size does not have a DarZ price yet. Please choose another size.");
 }
 
 db.exec(`
@@ -107,8 +117,15 @@ function addressFrom(body) {
   const city = cleanText(body.city, 100);
   const state = cleanText(body.state, 3).toUpperCase();
   const zip = cleanText(body.postcode, 12);
-  if (!name || !validEmail(email) || !address1 || !city || !AU_STATES.has(state) || !/^\d{4}$/.test(zip)) {
-    throw new Error("Enter your name, valid email and complete Australian shipping address.");
+  const postcodeState = {
+    QLD: /^[4]\\d{3}$/, NSW: /^(1\\d{3}|2\\d{3})$/, VIC: /^[3-8]\\d{3}$/,
+    SA: /^5\\d{3}$/, WA: /^6\\d{3}$/, TAS: /^7\\d{3}$/, NT: /^0[89]\\d{2}$/, ACT: /^02\\d{2}$/
+  };
+  const street = /^(?:P\\.?\\s*O\\.?\\s*Box\\s+\\d+|(?:Unit|Apt|Apartment|Shop|Level)\\s+[\\w/-]+[, ]+)?\\d+[A-Za-z]?\\s+[A-Za-z][A-Za-z' -]*(?:\\s+(?:Street|St|Road|Rd|Drive|Dr|Avenue|Ave|Crescent|Cres|Court|Ct|Close|Cl|Lane|Ln|Way|Parade|Pde|Place|Pl|Terrace|Tce|Circuit|Cct|Boulevard|Bvd|Highway|Hwy))\\.?$/i;
+  const hasReadableLocality = /[aeiou]/i.test(city) && /^[A-Za-z][A-Za-z .'-]{1,98}$/.test(city);
+  if (!name || !validEmail(email) || !street.test(address1) || !hasReadableLocality ||
+      !AU_STATES.has(state) || !/^\\d{4}$/.test(zip) || !postcodeState[state].test(zip)) {
+    throw new Error("Enter a real-looking Australian street address, suburb, matching state and postcode.");
   }
   return { name, email, address1, address2, city, state_code: state, country_code: "AU", zip };
 }
@@ -134,7 +151,7 @@ function loadCart(input, allowDraft = false) {
     let unitPrice;
     if (variant.retail_price != null) {
       const currency = String(variant.currency || "AUD").toUpperCase();
-      unitPrice = darzWearRetailPrice(variant.size, Number(variant.retail_price));
+      unitPrice = darzWearRetailPrice(variant.size);
       if (currency !== "AUD" || !Number.isFinite(unitPrice) || unitPrice < 0) {
         throw new Error("The selected Printful option does not have a valid Australian retail price. Refresh the product from Printful.");
       }
