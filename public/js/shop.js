@@ -15,16 +15,16 @@
     localStorage.setItem(KEY, JSON.stringify(items));
   }
 
-  function add(product, size, colour) {
+  function add(product, size, colour, syncVariantId = null) {
     const items = bag();
-    const found = items.find(x => x.slug === product.slug && x.size === size && x.colour === colour);
+    const found = items.find(x => x.slug === product.slug && x.size === size && x.colour === colour && x.syncVariantId === syncVariantId);
     if (found) found.quantity += 1;
     else items.push({
       slug: product.slug,
       name: product.name,
       price: Number(product.priceAud),
       image: DarZ.safeImg((product.images || [])[0]),
-      size, colour, quantity: 1
+      size, colour, syncVariantId, quantity: 1
     });
     save(items);
   }
@@ -54,16 +54,27 @@
           <p>${esc(p.summary || p.description || "A DarZ Wear design.")}</p>
           <div class="wear-price">${purchasable ? money(price) : esc(DarZ.priceShort(p) || "Price to be announced")}</div>
           ${purchasable ? `
-            <label>Size
-              <select data-size="${esc(p.slug)}">
-                ${["XS","S","M","L","XL","XXL"].map(s => `<option>${s}</option>`).join("")}
-              </select>
-            </label>
-            <label>Colour
-              <select data-colour="${esc(p.slug)}">
-                ${["Black","White","Red"].map(c => `<option>${c}</option>`).join("")}
-              </select>
-            </label>
+            ${Array.isArray(p.printfulVariants) && p.printfulVariants.length ? `
+              <label>Size & colour
+                <select data-variant="${esc(p.slug)}">
+                  ${p.printfulVariants.map(v => {
+                    const label = [v.size, v.colour].filter(Boolean).join(" · ") || v.name || `Variant ${v.syncVariantId}`;
+                    return `<option value="${v.syncVariantId}" ${v.synced ? "" : "disabled"}>${esc(label)}</option>`;
+                  }).join("")}
+                </select>
+              </label>
+            ` : `
+              <label>Size
+                <select data-size="${esc(p.slug)}">
+                  ${["XS","S","M","L","XL","XXL"].map(s => `<option>${s}</option>`).join("")}
+                </select>
+              </label>
+              <label>Colour
+                <select data-colour="${esc(p.slug)}">
+                  ${["Black","White","Red"].map(c => `<option>${c}</option>`).join("")}
+                </select>
+              </label>
+            `}
             <button class="btn wear-add" data-add="${esc(p.slug)}">Add to bag +</button>
           ` : `<p class="wear-unavailable">Not available to order yet.</p>`}
         </div>
@@ -155,9 +166,16 @@
           const { products } = await api("/api/products?category=darz-wear");
           const product = products.find(p => p.slug === slug);
           if (!product) return;
-          const size = document.querySelector(`[data-size="${CSS.escape(slug)}"]`).value;
-          const colour = document.querySelector(`[data-colour="${CSS.escape(slug)}"]`).value;
-          add(product, size, colour);
+          const variantSelect = document.querySelector(`[data-variant="${CSS.escape(slug)}"]`);
+          if (variantSelect) {
+            const variant = (product.printfulVariants || []).find(v => String(v.syncVariantId) === variantSelect.value);
+            if (!variant) { button.textContent = "Choose an available option"; return; }
+            add(product, variant.size || variant.name || "Selected option", variant.colour || "", variant.syncVariantId);
+          } else {
+            const size = document.querySelector(`[data-size="${CSS.escape(slug)}"]`).value;
+            const colour = document.querySelector(`[data-colour="${CSS.escape(slug)}"]`).value;
+            add(product, size, colour);
+          }
           button.textContent = "Added to bag ✓";
           const bagLink = document.querySelector(".wear-heading .btn");
           if (bagLink) bagLink.textContent = `Shopping bag (${bagCount()})`;
@@ -183,7 +201,7 @@
       if (!items.length) return;
       const data = new FormData(form);
       const lines = items.map(x =>
-        `${x.quantity} x ${x.name} — Size: ${x.size}, Colour: ${x.colour} — ${money(x.price * x.quantity)}`
+        `${x.quantity} x ${x.name} — Option: ${x.size}${x.colour ? `, ${x.colour}` : ""}${x.syncVariantId ? ` — Printful sync variant ID: ${x.syncVariantId}` : ""} — ${money(x.price * x.quantity)}`
       ).join("\n");
       const message = [
         "DARZ WEAR ORDER ENQUIRY",
