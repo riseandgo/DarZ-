@@ -51,6 +51,26 @@ const printfulFail = (res, error) => {
   res.status(status).json({ error: error.name === "TimeoutError" ? "Printful took too long to respond. Try again." : error.message || "Couldn't reach Printful." });
 };
 
+async function savePrintfulThumbnail(rawUrl) {
+  let url;
+  try { url = new URL(String(rawUrl || "")); } catch { return ""; }
+  if (url.protocol !== "https:" || url.hostname !== "files.cdn.printful.com") return "";
+  const response = await fetch(url, { signal: AbortSignal.timeout(10000), redirect: "error" });
+  if (!response.ok) return "";
+  const type = String(response.headers.get("content-type") || "").split(";")[0].toLowerCase();
+  const ext = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" })[type];
+  if (!ext) return "";
+  const declared = Number(response.headers.get("content-length") || 0);
+  if (declared > 8 * 1024 * 1024) return "";
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (!bytes.length || bytes.length > 8 * 1024 * 1024) return "";
+  const filename = crypto.randomBytes(16).toString("hex") + "." + ext;
+  fs.writeFileSync(path.join(UPLOAD_DIR, filename), bytes, { flag: "wx" });
+  db.prepare("INSERT INTO media (filename,original_name,mime,size) VALUES (?,?,?,?)")
+    .run(filename, "Printful product image", type, bytes.length);
+  return "/uploads/" + filename;
+}
+
 router.get("/printful/status", async (req, res) => {
   if (!process.env.PRINTFUL_API_TOKEN) return res.json({ connected: false, storeId: PRINTFUL_STORE_ID, message: "Private token is not configured on this server." });
   try {
@@ -86,18 +106,25 @@ router.post("/printful/import/:id", async (req, res) => {
     if (!variants.length) return bad(res, "This Printful product has no synced variants yet. Finish syncing it in Printful, then try again.");
     const name = String(syncProduct.name).trim().slice(0, 120) || "DarZ Wear product";
     const slug = uniqueSlug("products", C.slugify(name));
-    const sizes = [...new Set(variants.map(v => v.size).filter(Boolean))];
-    const colours = [...new Set(variants.map(v => v.color).filter(Boolean))];
-    const specs = [...(sizes.length ? [{label:"Available sizes",value:sizes.join(", "),group:"Fit & sizing"}] : []), ...(colours.length ? [{label:"Available colours",value:colours.join(", "),group:"Product details"}] : []), {label:"Printful variants",value:String(variants.length),group:"Product details"}];
+    const sizes = [...new Set(variants.map(v => v.size || v.name).filter(Boolean))];
+    const colours = [...new Set(variants.map(v => v.color || v.color_name).filter(Boolean))];
+    const thumbnailUrl = String(syncProduct.thumbnail_url || syncProduct.thumbnail || "");
+    let localImage = "";
+    try { localImage = await savePrintfulThumbnail(thumbnailUrl); } catch { /* image is optional; variant data is still imported */ }
+    const specs = [
+      ...(sizes.length ? [{label:"Available sizes",value:sizes.join(", "),group:"Fit & sizing"}] : []),
+      ...(colours.length ? [{label:"Available colours",value:colours.join(", "),group:"Product details"}] : []),
+      {label:"Printful variants",value:String(variants.length),group:"Printful fulfilment"}
+    ];
     const stamp = now();
     const create = db.transaction(() => {
-      const result = db.prepare("INSERT INTO products (slug,name,category,model,summary,description,status,price_mode,price_aud,colour,images_json,materials_json,specs_json,components_json,created_at,updated_at) VALUES (?,?,?,?,?, ?,'draft','coming_soon',NULL,'#aeb6c0','[]',?,?,?, ?, ?)")
-        .run(slug,name,"DarZ Wear","Gildan 5000","Imported from your connected Printful store. Check the product details, add product photos and confirm pricing before publishing.","This product is connected to Printful for fulfilment. Review its sizes, colours, artwork and retail pricing before making it available in the DarZ shop.",JSON.stringify(["Cotton"]),JSON.stringify(specs),JSON.stringify([{name:"Printful fulfilment",description:"Orders for this product are intended to be fulfilled by Printful.",optional:false}]),stamp,stamp);
-      db.prepare("INSERT INTO printful_product_links (printful_product_id,local_product_id,thumbnail_url,variants_json) VALUES (?,?,?,?)").run(String(syncProduct.id),Number(result.lastInsertRowid),String(syncProduct.thumbnail_url || syncProduct.thumbnail || ""),JSON.stringify(variants));
+      const result = db.prepare("INSERT INTO products (slug,name,category,model,summary,description,status,price_mode,price_aud,colour,images_json,materials_json,specs_json,components_json,created_at,updated_at) VALUES (?,?,?,?,?, ?,'draft','coming_soon',NULL,'#aeb6c0',?,?,?, ?, ?, ?)")
+        .run(slug,name,"DarZ Wear","Gildan 5000","Imported from your connected Printful store. Check the product details and confirm retail pricing before publishing.","This product is connected to Printful for fulfilment. Its Printful image and variant identifiers have been imported; confirm the retail price before publishing.",JSON.stringify(localImage ? [localImage] : []),JSON.stringify([{name:"Cotton",description:"Check the garment composition for the selected colour.",usedIn:"Main shirt body"}]),JSON.stringify(specs),JSON.stringify([{name:"Printful fulfilment",description:"Printful sync variant IDs are stored for future order submission.",optional:false}]),stamp,stamp);
+      db.prepare("INSERT INTO printful_product_links (printful_product_id,local_product_id,thumbnail_url,variants_json) VALUES (?,?,?,?)").run(String(syncProduct.id),Number(result.lastInsertRowid),thumbnailUrl,JSON.stringify(variants));
       return Number(result.lastInsertRowid);
     });
     const localId = create();
-    res.status(201).json({ product:getProduct(localId), message:"Imported as a private draft. Add photos and confirm pricing before publishing." });
+    res.status(201).json({ product:getProduct(localId), message:localImage ? "Imported as a private draft with its Printful image and variant data." : "Imported as a private draft with variant data. The Printful image could not be copied automatically." });
   } catch (error) { printfulFail(res, error); }
 });
 
