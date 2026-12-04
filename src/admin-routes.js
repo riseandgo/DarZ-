@@ -212,8 +212,31 @@ router.get("/summary", (req, res) => {
 
 // ---------- Products / designs ----------
 const getProduct = id => C.productFromRow(db.prepare("SELECT * FROM products WHERE id = ?").get(id));
-router.get("/products", (req, res) => res.json({ products: db.prepare("SELECT * FROM products ORDER BY updated_at DESC, id DESC").all().map(C.productFromRow) }));
-router.get("/products/:id", (req, res) => { const p = getProduct(idOf(req)); p ? res.json({ product: p }) : bad(res, "Design not found.", 404); });
+const withPrintfulCount = p => {
+  const row = db.prepare("SELECT variants_json FROM printful_product_links WHERE local_product_id=?").get(p.id);
+  let variants = [];
+  try { variants = JSON.parse(row?.variants_json || "[]"); } catch { variants = []; }
+  return { ...p, printfulVariantCount: variants.filter(v => v && v.id != null).length };
+};
+router.get("/products", (req, res) => res.json({ products: db.prepare("SELECT * FROM products ORDER BY updated_at DESC, id DESC").all().map(C.productFromRow).map(withPrintfulCount) }));
+router.get("/products/:id", (req, res) => { const p = getProduct(idOf(req)); p ? res.json({ product: withPrintfulCount(p) }) : bad(res, "Design not found.", 404); });
+router.get("/products/:id/printful-preview", (req, res) => {
+  const id = idOf(req);
+  const p = db.prepare("SELECT id,name,status FROM products WHERE id=?").get(id);
+  if (!p) return bad(res, "Design not found.", 404);
+  const link = db.prepare("SELECT printful_product_id,variants_json FROM printful_product_links WHERE local_product_id=?").get(id);
+  if (!link) return bad(res, "This product is not linked to Printful.", 404);
+  let raw = [];
+  try { raw = JSON.parse(link.variants_json || "[]"); } catch { return bad(res, "Saved Printful variants could not be read.", 500); }
+  const variants = raw.filter(v => v && v.id != null).map(v => ({
+    syncVariantId: Number(v.id),
+    size: String(v.size || "").slice(0,40),
+    colour: String(v.color || v.color_name || "").slice(0,60),
+    name: String(v.name || "").slice(0,120),
+    synced: v.synced !== false
+  })).filter(v => Number.isSafeInteger(v.syncVariantId) && v.syncVariantId > 0);
+  res.json({ product: { id:p.id, name:p.name, status:p.status }, printfulProductId:link.printful_product_id, variants });
+});
 
 router.post("/products", (req, res) => {
   const { value: v, error } = C.cleanProduct(req.body);
