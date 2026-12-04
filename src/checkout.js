@@ -77,13 +77,27 @@ function loadCart(input, allowDraft = false) {
     const row = allowDraft
       ? db.prepare("SELECT * FROM products WHERE slug=? AND status IN ('draft','published')").get(slug)
       : db.prepare("SELECT * FROM products WHERE slug=? AND status='published'").get(slug);
-    if (!row || row.price_mode !== "price" || row.price_aud == null) throw new Error("A product in your bag is no longer available.");
+    if (!row) throw new Error("A product in your bag is no longer available.");
     const link = db.prepare("SELECT variants_json FROM printful_product_links WHERE local_product_id=?").get(row.id);
     let variants = [];
     try { variants = JSON.parse(link?.variants_json || "[]"); } catch {}
     const variant = variants.find(v => Number(v.id) === variantId && v.synced !== false && Number(v.variant_id) > 0);
     if (!variant) throw new Error("A selected size or colour is no longer available. Please update your bag.");
-    const unitCents = cents(row.price_aud);
+    let unitPrice;
+    if (variant.retail_price != null) {
+      const currency = String(variant.currency || "AUD").toUpperCase();
+      unitPrice = Number(variant.retail_price);
+      if (currency !== "AUD" || !Number.isFinite(unitPrice) || unitPrice < 0) {
+        throw new Error("The selected Printful option does not have a valid Australian retail price. Refresh the product from Printful.");
+      }
+    } else {
+      if (row.price_mode !== "price" || row.price_aud == null) {
+        throw new Error("The selected option has no saved Printful retail price. Refresh the product from Printful.");
+      }
+      unitPrice = Number(row.price_aud);
+      if (!Number.isFinite(unitPrice) || unitPrice < 0) throw new Error("The product price is invalid.");
+    }
+    const unitCents = cents(unitPrice);
     items.push({
       slug, name: String(row.name).slice(0, 120), quantity: qty,
       unitCents, syncVariantId: variantId, catalogVariantId: Number(variant.variant_id),
