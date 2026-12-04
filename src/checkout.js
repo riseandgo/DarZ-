@@ -118,10 +118,10 @@ function addressFrom(body) {
   const state = cleanText(body.state, 3).toUpperCase();
   const zip = cleanText(body.postcode, 12);
   const postcodeState = {
-    QLD: /^[4]\\d{3}$/, NSW: /^(1\\d{3}|2\\d{3})$/, VIC: /^[3-8]\\d{3}$/,
-    SA: /^5\\d{3}$/, WA: /^6\\d{3}$/, TAS: /^7\\d{3}$/, NT: /^0[89]\\d{2}$/, ACT: /^02\\d{2}$/
+    QLD: /^[4]\d{3}$/, NSW: /^(1\d{3}|2\d{3})$/, VIC: /^[3-8]\d{3}$/,
+    SA: /^5\d{3}$/, WA: /^6\d{3}$/, TAS: /^7\d{3}$/, NT: /^0[89]\d{2}$/, ACT: /^02\d{2}$/
   };
-  const street = /^(?:P\\.?\\s*O\\.?\\s*Box\\s+\\d+|(?:Unit|Apt|Apartment|Shop|Level)\\s+[\\w/-]+[, ]+)?\\d+[A-Za-z]?\\s+[A-Za-z][A-Za-z' -]*(?:\\s+(?:Street|St|Road|Rd|Drive|Dr|Avenue|Ave|Crescent|Cres|Court|Ct|Close|Cl|Lane|Ln|Way|Parade|Pde|Place|Pl|Terrace|Tce|Circuit|Cct|Boulevard|Bvd|Highway|Hwy))\\.?$/i;
+  const street = /^(?:P\.?\s*O\.?\s*Box\s+\d+|(?:Unit|Apt|Apartment|Shop|Level)\s+[\w/-]+[, ]+)?\d+[A-Za-z]?\s+[A-Za-z][A-Za-z' -]*(?:\s+(?:Street|St|Road|Rd|Drive|Dr|Avenue|Ave|Crescent|Cres|Court|Ct|Close|Cl|Lane|Ln|Way|Parade|Pde|Place|Pl|Terrace|Tce|Circuit|Cct|Boulevard|Bvd|Highway|Hwy))\.?$/i;
   const hasReadableLocality = /[aeiou]/i.test(city) && /^[A-Za-z][A-Za-z .'-]{1,98}$/.test(city);
   if (!name || !validEmail(email) || !street.test(address1) || !hasReadableLocality ||
       !AU_STATES.has(state) || !/^\\d{4}$/.test(zip) || !postcodeState[state].test(zip)) {
