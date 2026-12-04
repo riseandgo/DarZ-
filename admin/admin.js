@@ -466,7 +466,15 @@
       syncedEl.innerHTML = '<p class="hint">Loading products from Printful…</p>';
       try {
         const { products } = await call(`${OWN}/printful/synced`);
-        syncedEl.innerHTML = products.length ? `<div class="tablewrap"><table><thead><tr><th>Product</th><th>Variants</th><th>Status</th><th></th></tr></thead><tbody>${products.map(p => `<tr><td><div class="row" style="gap:10px;align-items:center">${p.thumbnail ? `<img src="${esc(p.thumbnail)}" alt="" style="width:54px;height:54px;object-fit:contain;border-radius:6px">` : ""}<b>${esc(p.name)}</b></div></td><td>${p.synced}/${p.variants}</td><td>${p.importedProductId ? '<span class="pill pub">Imported</span>' : '<span class="pill">Ready to import</span>'}</td><td>${p.importedProductId ? '<a class="btn sm" href="#products">Open Product Manager</a>' : `<button class="btn sm primary" data-pf-import="${p.id}">Import as draft</button>`}</td></tr>`).join("")}</tbody></table></div>` : '<div class="empty">No synced products found yet. Publish a product from Printful, then refresh this list.</div>';
+        syncedEl.innerHTML = products.length ? `<div class="tablewrap"><table><thead><tr><th>Product</th><th>Variants</th><th>Status</th><th></th></tr></thead><tbody>${products.map(p => `<tr><td><div class="row" style="gap:10px;align-items:center">${p.thumbnail ? `<img src="${esc(p.thumbnail)}" alt="" style="width:54px;height:54px;object-fit:contain;border-radius:6px">` : ""}<b>${esc(p.name)}</b></div></td><td>${p.synced}/${p.variants}</td><td>${p.importedProductId ? '<span class="pill pub">Imported</span>' : '<span class="pill">Ready to import</span>'}</td><td>${p.importedProductId ? `<a class="btn sm" href="#studio/${p.importedProductId}">Open draft</a> <button class="btn sm" data-pf-refresh="${p.id}">Refresh from Printful</button>` : `<button class="btn sm primary" data-pf-import="${p.id}">Import as draft</button>`}</td></tr>`).join("")}</tbody></table></div>` : '<div class="empty">No synced products found yet. Publish a product from Printful, then refresh this list.</div>';
+        syncedEl.querySelectorAll("[data-pf-refresh]").forEach(button => button.onclick = async () => {
+          button.disabled = true; button.textContent = "Refreshing…";
+          try {
+            const result = await call(`${OWN}/printful/refresh/${encodeURIComponent(button.dataset.pfRefresh)}`, { method: "POST", body: {} });
+            toast(result.message + (result.imageImported ? " Product image is available in DarZ." : " No local image was added."));
+            await loadSynced();
+          } catch (e) { button.disabled = false; button.textContent = "Refresh from Printful"; fail(e); }
+        });
         syncedEl.querySelectorAll("[data-pf-import]").forEach(button => button.onclick = async () => {
           button.disabled = true; button.textContent = "Importing…";
           try {
