@@ -128,6 +128,46 @@ router.post("/printful/import/:id", async (req, res) => {
   } catch (error) { printfulFail(res, error); }
 });
 
+router.post("/printful/refresh/:id", async (req, res) => {
+  const printfulId = String(req.params.id || "");
+  if (!/^\d{1,12}$/.test(printfulId)) return bad(res, "Invalid Printful product ID.");
+  const link = db.prepare("SELECT * FROM printful_product_links WHERE printful_product_id=?").get(printfulId);
+  if (!link) return bad(res, "This Printful product has not been imported into DarZ.", 404);
+  try {
+    const data = await printfulRequest("/store/products/" + encodeURIComponent(printfulId));
+    const detail = data.result || {};
+    const syncProduct = detail.sync_product || detail;
+    const variants = Array.isArray(detail.sync_variants) ? detail.sync_variants : [];
+    if (!variants.length) return bad(res, "Printful did not return any synced variants. No DarZ data was changed.", 502);
+    const sizes = [...new Set(variants.map(v => v.size || v.name).filter(Boolean))];
+    const colours = [...new Set(variants.map(v => v.color || v.color_name).filter(Boolean))];
+    const thumbnailUrl = String(syncProduct.thumbnail_url || syncProduct.thumbnail || link.thumbnail_url || "");
+    const local = db.prepare("SELECT * FROM products WHERE id=?").get(link.local_product_id);
+    if (!local) return bad(res, "The linked DarZ product no longer exists.", 404);
+    let images = [];
+    try { images = JSON.parse(local.images_json || "[]"); } catch {}
+    if (!images.length && thumbnailUrl) {
+      try {
+        const localImage = await savePrintfulThumbnail(thumbnailUrl);
+        if (localImage) images = [localImage];
+      } catch { /* keep existing image list empty; variants still refresh */ }
+    }
+    let specs = [];
+    try { specs = JSON.parse(local.specs_json || "[]"); } catch {}
+    specs = specs.filter(s => !["Available sizes","Available colours","Printful variants"].includes(s.label));
+    if (sizes.length) specs.push({label:"Available sizes",value:sizes.join(", "),group:"Fit & sizing"});
+    if (colours.length) specs.push({label:"Available colours",value:colours.join(", "),group:"Product details"});
+    specs.push({label:"Printful variants",value:String(variants.length),group:"Printful fulfilment"});
+    db.transaction(() => {
+      db.prepare("UPDATE products SET images_json=?,specs_json=?,updated_at=? WHERE id=?")
+        .run(JSON.stringify(images),JSON.stringify(specs),now(),link.local_product_id);
+      db.prepare("UPDATE printful_product_links SET thumbnail_url=?,variants_json=? WHERE printful_product_id=?")
+        .run(thumbnailUrl,JSON.stringify(variants),printfulId);
+    })();
+    res.json({product:getProduct(link.local_product_id),variantCount:variants.length,imageImported:images.length>0,message:"DarZ product details refreshed from Printful."});
+  } catch (error) { printfulFail(res, error); }
+});
+
 router.get("/printful/catalog", async (req, res) => {
   const q = String(req.query.q || "").trim().toLowerCase().slice(0, 100);
   if (q.length < 2) return bad(res, "Enter at least 2 characters to search the Printful catalogue.");
