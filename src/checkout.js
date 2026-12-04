@@ -296,6 +296,13 @@ async function handleStripeWebhook(req, res) {
   res.json({ received: true });
 }
 
+// Owner-only order list for monitoring payments and Printful handoff.
+router.get("/owner/checkout/orders", requireOwner, (req, res) => {
+  const orders = db.prepare(`SELECT id,status,email,total_cents,shipping_method,printful_order_id,error,created_at
+    FROM orders ORDER BY created_at DESC LIMIT 100`).all();
+  res.json({ orders });
+});
+
 // Owner-only recovery for orders Stripe has already confirmed as paid but Printful rejected.
 router.post("/owner/checkout/orders/:id/retry", requireOwner, async (req, res) => {
   const id = cleanText(req.params.id, 80);
