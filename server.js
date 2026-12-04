@@ -19,6 +19,7 @@ const { DATA_DIR, UPLOAD_DIR } = require("./src/db");
 const auth = require("./src/auth");
 const adminRoutes = require("./src/admin-routes");
 const publicRoutes = require("./src/public-routes");
+const checkout = require("./src/checkout");
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -44,6 +45,8 @@ app.use(helmet({
     upgradeInsecureRequests: PROD ? [] : null
   } }
 }));
+// Stripe needs the untouched request bytes to verify its webhook signature.
+app.post("/webhooks/stripe", express.raw({ type: "application/json" }), checkout.handleStripeWebhook);
 app.use(express.json({ limit: "256kb" }));
 app.use(session({
   name: "DarZ.sid", secret, resave: false, saveUninitialized: false,
@@ -53,6 +56,7 @@ app.use(session({
 
 // API
 app.use("/api", auth.csrf);
+app.use("/api", checkout.router);
 app.use("/api", auth.router);
 app.use("/api/owner", adminRoutes);
 app.use("/api", publicRoutes);
