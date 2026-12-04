@@ -146,7 +146,7 @@ router.post("/checkout/create", checkoutLimiter, async (req, res) => {
 
     const key = process.env.STRIPE_SECRET_KEY;
     if (!key || !key.startsWith("sk_test_")) throw new Error("Stripe test mode is not configured.");
-    const base = process.env.DARZ_BASE_URL || (req.get("host")?.endsWith(".app.github.dev") ? req.protocol + "://" + req.get("host") : null);
+    const base = process.env.DARZ_BASE_URL || (req.get("host")?.endsWith(".app.github.dev") ? "https://" + req.get("host") : null);
     if (!base || !/^https?:\/\//.test(base)) throw new Error("Set DARZ_BASE_URL to the public DarZ website address.");
     const params = new URLSearchParams();
     params.set("mode", "payment");
