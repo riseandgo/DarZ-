@@ -84,7 +84,7 @@
                 </select>
               </label>
             `}
-            <button class="btn wear-add" data-add="${esc(p.slug)}">Add to bag +</button>
+            <button class="btn wear-add" data-add="${esc(p.slug)}">Add to cart +</button>
           ` : `<p class="wear-unavailable">Not available to order yet.</p>`}
         </div>
       </article>`;
@@ -104,7 +104,7 @@
       <section class="wear-section" id="wear-products">
         <div class="wear-heading">
           <div><span class="wear-kicker">THE FIRST DROP</span><h2>Wear the journey.</h2></div>
-          <a class="btn btn-ink" href="/wear/bag">Shopping bag (${bagCount()})</a>
+          <a class="btn btn-ink" href="/wear/bag">Cart (${bagCount()})</a>
         </div>
         ${products.length
           ? `<div class="wear-grid">${products.map(productCard).join("")}</div>`
@@ -119,8 +119,8 @@
 
   function bagPage() {
     const items = bag();
-    if (!items.length) return `<section class="wear-section"><span class="wear-kicker">DARZ WEAR</span><h1>Your bag is empty.</h1><p>Looks like you haven't added anything yet.</p><a class="btn" href="/wear">Explore DarZ Wear</a></section>`;
-    return `<section class="wear-section"><span class="wear-kicker">DARZ WEAR</span><h1>Your shopping bag.</h1><div class="wear-bag-layout">
+    if (!items.length) return `<section class="wear-section"><span class="wear-kicker">DARZ WEAR</span><h1>Your cart is empty.</h1><p>Looks like you haven't added anything yet.</p><a class="btn" href="/wear">Explore DarZ Wear</a></section>`;
+    return `<section class="wear-section"><span class="wear-kicker">DARZ WEAR</span><h1>Your cart.</h1><div class="wear-bag-layout">
       <div class="wear-bag-items">${items.map((item, i) => `<article class="wear-bag-item">${item.image ? `<img src="${esc(item.image)}" alt="${esc(item.name)}">` : ""}<div><h3>${esc(item.name)}</h3><p>${esc(item.size)}${item.colour ? " · " + esc(item.colour) : ""}</p><p>Quantity: ${item.quantity}</p><strong>${money(item.price * item.quantity)}</strong><button class="wear-remove" data-remove="${i}">Remove</button></div></article>`).join("")}</div>
       <aside class="wear-checkout"><h2>Order summary</h2><div class="wear-total"><span>Subtotal</span><strong>${money(total(items))}</strong></div>
       <p>Delivery is calculated using live Printful shipping rates for Australian addresses.</p>
@@ -137,7 +137,7 @@
       <p class="wear-payment-note">Secure test-mode checkout. DarZ currently ships to Australian addresses only. Payments are processed by Stripe; paid orders are then sent to Printful for fulfilment.</p></aside></div></section>`;
   }
   async function page(path) {
-    if (path === "/wear/bag") return bagPage();
+    if (path === "/wear/bag" || path === "/wear/cart") return bagPage();
     if (path === "/wear/order-success") return `<section class="wear-section"><span class="wear-kicker">DARZ WEAR · CHECKOUT</span><h1>Thanks for your order.</h1><p>Stripe has returned you to DarZ. We are confirming the payment securely and, once confirmed, preparing your order with Printful.</p><p>Please do not submit the same order again. Your bag has been kept until payment confirmation.</p><a class="btn" href="/wear">Back to DarZ Wear</a></section>`;
     return await shopPage();
   }
@@ -164,7 +164,7 @@
             const colour = document.querySelector(`[data-colour="${CSS.escape(slug)}"]`).value;
             add(product, size, colour);
           }
-          button.textContent = "Added to bag ✓";
+          button.textContent = "Added to cart ✓";
           const bagLink = document.querySelector(".wear-heading .btn");
           if (bagLink) bagLink.textContent = `Shopping bag (${bagCount()})`;
         } catch (e) { button.textContent = e.message; }
@@ -227,5 +227,5 @@
     }
   }
 
-  window.DarZWear = { page, wire };
+  window.DarZWear = { page, wire, cartCount: bagCount };
 })();
