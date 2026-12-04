@@ -1055,3 +1055,26 @@ input:focus,select:focus,textarea:focus{border-color:#075da5;box-shadow:0 0 0 2p
   }
   .site-header .nav-links.open{display:flex}
 }
+
+/* Responsive header rules: full navigation on wide screens, compact navigation below */
+.site-header .nav-wrap{display:flex;align-items:center;min-width:0}
+.site-header .nav-actions{display:flex !important;visibility:visible !important;opacity:1 !important;align-items:center;flex:0 0 auto;position:static}
+.site-header .nav-actions a{display:inline-flex !important;align-items:center;justify-content:center;white-space:nowrap}
+@media(max-width:1100px){
+  .site-header .nav-wrap{min-height:72px;padding-left:16px;padding-right:16px;gap:10px}
+  .site-header .brand{order:1;flex:0 1 auto;min-width:0}
+  .site-header .nav-actions{order:2;margin-left:auto;flex:0 0 auto}
+  .site-header .menu-toggle{display:block !important;order:3;flex:0 0 auto;margin-left:0}
+  .site-header .nav-links{display:none;position:absolute;top:100%;left:0;right:0;z-index:30;margin:0;padding:16px 22px 22px;background:#fff;border-bottom:1px solid #dce3ea;flex-direction:column;align-items:flex-start;gap:12px}
+  .site-header .nav-links.open{display:flex}
+}
+@media(max-width:420px){
+  .site-header .nav-wrap{padding-left:10px;padding-right:10px;gap:7px}
+  .site-header .brand{gap:6px}
+  .site-header .brand-name{font-size:21px}
+  .site-header .brand-tag{font-size:7px;letter-spacing:.02em}
+  .site-header .brand-mark{width:62px !important;flex-basis:62px !important;height:42px !important}
+  .site-header .brand-mark .darz-wordmark{font-size:22px !important}
+  .site-header .nav-actions .btn{min-height:34px;padding:0 7px;font-size:10px}
+  .site-header .menu-toggle{padding:7px 8px;font-size:11px}
+}
