@@ -111,6 +111,8 @@ db.exec(`
   )
 `);
 
+db.exec(`CREATE TABLE IF NOT EXISTS printful_product_links (printful_product_id TEXT PRIMARY KEY, local_product_id INTEGER NOT NULL UNIQUE REFERENCES products(id) ON DELETE CASCADE, thumbnail_url TEXT NOT NULL DEFAULT '', variants_json TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`);
+
 const SETTING_DEFAULTS = {
   slogan: "So smooth you can see the starz",
   hero_text: "We’re developing a vision for rugged, reliable and customisable 4x4 vehicles — shaped around the demands of Australian work, travel and adventure.",
