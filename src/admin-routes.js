@@ -23,6 +23,70 @@ function uniqueSlug(table, base, excludeId = 0) {
 }
 const missingImages = images => images.filter(i => !db.prepare("SELECT 1 FROM media WHERE filename = ?").get(i.replace("/uploads/", "")));
 
+// ---------- Printful integration (owner-only; token never leaves the server) ----------
+const PRINTFUL_STORE_ID = process.env.PRINTFUL_STORE_ID || "19178167";
+async function printfulRequest(endpoint) {
+  const token = process.env.PRINTFUL_API_TOKEN;
+  if (!token) {
+    const error = new Error("Printful isn't connected yet. Add PRINTFUL_API_TOKEN to the server environment.");
+    error.status = 503;
+    throw error;
+  }
+  const response = await fetch("https://api.printful.com" + endpoint, {
+    headers: { Authorization: `Bearer ${token}`, "X-PF-Store-Id": PRINTFUL_STORE_ID },
+    signal: AbortSignal.timeout(15000)
+  });
+  let data = {};
+  try { data = await response.json(); } catch { /* handled below */ }
+  if (!response.ok) {
+    const message = typeof data.result === "string" ? data.result : data.error?.message;
+    const error = new Error(message || `Printful returned HTTP ${response.status}.`);
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+const printfulFail = (res, error) => {
+  const status = Number.isInteger(error.status) && error.status >= 400 && error.status < 600 ? error.status : 502;
+  res.status(status).json({ error: error.name === "TimeoutError" ? "Printful took too long to respond. Try again." : error.message || "Couldn't reach Printful." });
+};
+
+router.get("/printful/status", async (req, res) => {
+  if (!process.env.PRINTFUL_API_TOKEN) return res.json({ connected: false, storeId: PRINTFUL_STORE_ID, message: "Private token is not configured on this server." });
+  try {
+    const [stores, products] = await Promise.all([
+      printfulRequest("/stores"),
+      printfulRequest("/store/products")
+    ]);
+    const store = (stores.result || []).find(s => String(s.id) === String(PRINTFUL_STORE_ID));
+    if (!store) return res.status(409).json({ connected: false, storeId: PRINTFUL_STORE_ID, message: "The token works, but the configured DarZ Wear store wasn't found." });
+    res.json({ connected: true, store: { id: store.id, name: store.name, type: store.type }, productCount: (products.result || []).length });
+  } catch (error) { printfulFail(res, error); }
+});
+
+router.get("/printful/catalog", async (req, res) => {
+  const q = String(req.query.q || "").trim().toLowerCase().slice(0, 100);
+  if (q.length < 2) return bad(res, "Enter at least 2 characters to search the Printful catalogue.");
+  try {
+    const data = await printfulRequest("/products");
+    const products = (data.result || []).filter(p =>
+      [p.title, p.brand, p.model, p.type_name].some(v => String(v || "").toLowerCase().includes(q))
+    ).slice(0, 30).map(p => ({ id: p.id, title: p.title, brand: p.brand, model: p.model, typeName: p.type_name, image: p.image, variantCount: p.variant_count }));
+    res.json({ products });
+  } catch (error) { printfulFail(res, error); }
+});
+
+router.get("/printful/catalog/:id", async (req, res) => {
+  const id = String(req.params.id || "");
+  if (!/^\\d{1,10}$/.test(id)) return bad(res, "Invalid Printful catalogue product ID.");
+  try {
+    const data = await printfulRequest(`/products/${id}`);
+    const p = data.result?.product || data.result;
+    const variants = data.result?.variants || [];
+    res.json({ product: { id: p.id, title: p.title, brand: p.brand, model: p.model, image: p.image, files: p.files || [], variants: variants.map(v => ({ id: v.id, name: v.name, size: v.size, color: v.color, colorCode: v.color_code, price: v.price, inStock: v.in_stock })) } });
+  } catch (error) { printfulFail(res, error); }
+});
+
 // ---------- Overview ----------
 router.get("/summary", (req, res) => {
   const c = sql => db.prepare(sql).get().c;
