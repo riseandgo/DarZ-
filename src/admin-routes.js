@@ -74,7 +74,7 @@ router.get("/printful/synced", async (req, res) => {
 
 router.post("/printful/import/:id", async (req, res) => {
   const printfulId = String(req.params.id || "");
-  if (!/^\\d{1,12}$/.test(printfulId)) return bad(res, "Invalid Printful product ID.");
+  if (!/^\d{1,12}$/.test(printfulId)) return bad(res, "Invalid Printful product ID.");
   const existing = db.prepare("SELECT local_product_id FROM printful_product_links WHERE printful_product_id = ?").get(printfulId);
   if (existing) return res.json({ product: getProduct(existing.local_product_id), alreadyImported: true, message: "This Printful product is already in DarZ." });
   try {
