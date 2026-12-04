@@ -1012,7 +1012,7 @@ input:focus,select:focus,textarea:focus{border-color:#075da5;box-shadow:0 0 0 2p
 }
 
 /* Tablet navigation: keep the account action visible beside the menu */
-@media(max-width:900px){
+@media(max-width:1100px){
   .site-header .nav-wrap{
     position:relative;
     min-height:72px;
