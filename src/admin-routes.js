@@ -463,6 +463,7 @@ const visualFields = new Set(["text", "label", "title", "alt", "href", "src", "s
 
 function cleanVisualContent(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  if (input.deleted === true) return { deleted: true };
   if (typeof input.html !== "string" || input.html.length > 12000) return null;
 
   const html = sanitizeHtml(input.html, {
