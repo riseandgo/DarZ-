@@ -9,9 +9,16 @@ const router = express.Router();
 
  // DarZ Wear retail prices are fixed by size and already include customer delivery.
 function darzWearRetailPrice(size, fallback) {
-  const normalized = String(size || "").trim().toUpperCase().replace(/\s+/g, "");
-  const prices = { S: 39.89, M: 39.89, L: 39.89, XL: 39.89, "2XL": 42.89, XXL: 42.89, "3XL": 45.89, XXXL: 45.89 };
-  return Object.prototype.hasOwnProperty.call(prices, normalized) ? prices[normalized] : fallback;
+  const raw = String(size || "").trim().toUpperCase();
+  const match = raw.match(/^(3XL|XXXL|2XL|XXL|XL|LARGE|L|MEDIUM|M|SMALL|S)(?:\\b|$)/);
+  const token = match?.[1] || raw.replace(/[^A-Z0-9]/g, "");
+  const prices = {
+    S: 39.89, SMALL: 39.89, M: 39.89, MEDIUM: 39.89,
+    L: 39.89, LARGE: 39.89, XL: 39.89,
+    "2XL": 42.89, XXL: 42.89, "3XL": 45.89, XXXL: 45.89
+  };
+  if (Object.prototype.hasOwnProperty.call(prices, token)) return prices[token];
+  return fallback;
 }
 const publicProduct = row => {
   const product = C.productFromRow(row);
