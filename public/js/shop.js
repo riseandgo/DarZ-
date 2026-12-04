@@ -201,8 +201,11 @@
             items: items.map(x => ({ slug: x.slug, quantity: x.quantity, syncVariantId: x.syncVariantId }))
           }});
           activeQuote = result;
-          status.textContent = "Choose a delivery option:";
-          options.innerHTML = `<div class="wear-shipping-list">${result.rates.map((rate, i) => `<label class="wear-shipping-option"><input type="radio" name="wear-shipping-rate" value="${esc(rate.id)}" ${i === 0 ? "checked" : ""}><span>${esc(rate.name)}</span><strong>${money(rate.cents / 100)}</strong></label>`).join("")}</div><div class="wear-total"><span>Total</span><strong id="wear-grand-total"></strong></div><button class="btn" id="wear-pay-button" type="button">Continue to secure payment ↗</button><p class="status" id="wear-pay-status" role="status" aria-live="polite"></p>`;
+          status.textContent = result.rates.length > 1 ? "Choose a delivery option:" : "Delivery included:";
+          options.innerHTML = `${result.rates.length > 1
+            ? `<div class="wear-shipping-list">${result.rates.map((rate, i) => `<label class="wear-shipping-option"><input type="radio" name="wear-shipping-rate" value="${esc(rate.id)}" ${i === 0 ? "checked" : ""}><span>${esc(rate.name)}</span><strong>Included</strong></label>`).join("")}</div>`
+            : `<p class="wear-shipping-option"><span>${esc(result.rates[0].name)} · Included</span></p>`}
+            <div class="wear-total"><span>Total</span><strong id="wear-grand-total"></strong></div><button class="btn" id="wear-pay-button" type="button">Continue to secure payment ↗</button><p class="status" id="wear-pay-status" role="status" aria-live="polite"></p>`;
           selectedRate = result.rates[0]?.id || null;
           const updateTotal = () => {
             selectedRate = options.querySelector('input[name="wear-shipping-rate"]:checked')?.value || null;
