@@ -141,7 +141,7 @@
         const lines = r.variants.map(v => `${v.size || v.name || "Option"}${v.colour ? " · " + v.colour : ""} — ID ${v.syncVariantId}${v.synced ? "" : " (not synced)"}`);
         alert(`${r.product.name} — ${r.variants.length} Printful variants\\n\\n${lines.join("\\n")}\\n\\nProduct status: ${r.product.status}. This is a private owner preview; the product has not been published.`);
       } catch (e) { fail(e); }
-      finally { b.disabled = false; b.textContent = `Preview variants (${b.dataset.pfPreviewCount || "Printful"})`; studioList(); }
+      finally { b.disabled = false; b.textContent = "Preview variants"; }
     });
     main.querySelectorAll("[data-dup]").forEach(b => b.onclick = async () => { try { const r = await call(`${OWN}/products/${b.dataset.dup}/duplicate`, { method: "POST", body: {} }); toast(r.message); go(`studio/${r.product.id}`); } catch (e) { fail(e); } });
     main.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { if (!await confirmBox({ title: "Delete this design?", body: `“${b.dataset.name}” will be permanently deleted, including its public page if published. This cannot be undone.` })) return; try { toast((await call(`${OWN}/products/${b.dataset.del}`, { method: "DELETE" })).message); studioList(); } catch (e) { fail(e); } });
