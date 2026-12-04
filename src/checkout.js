@@ -12,19 +12,16 @@ const quoteLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 12, standardHe
 const checkoutLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 8, standardHeaders: "draft-8", legacyHeaders: false });
 
 // DarZ Wear retail prices are fixed by size and already include customer delivery.
-function darzWearRetailPrice(size) {
-  const normalized = String(size || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
-  const aliases = {
-    S: ["S", "SMALL"],
-    M: ["M", "MEDIUM"],
-    L: ["L", "LARGE"],
-    XL: ["XL", "EXTRALARGE"],
-    "2XL": ["2XL", "XXL", "2X", "XXLARGE"],
-    "3XL": ["3XL", "XXXL", "3X", "XXXLARGE"]
+function darzWearRetailPrice(size, fallback) {
+  const raw = String(size || "").trim().toUpperCase();
+  const match = raw.match(/^(3XL|XXXL|2XL|XXL|XL|LARGE|L|MEDIUM|M|SMALL|S)(?:\\b|$)/);
+  const token = match?.[1] || raw.replace(/[^A-Z0-9]/g, "");
+  const prices = {
+    S: 39.89, SMALL: 39.89, M: 39.89, MEDIUM: 39.89,
+    L: 39.89, LARGE: 39.89, XL: 39.89,
+    "2XL": 42.89, XXL: 42.89, "3XL": 45.89, XXXL: 45.89
   };
-  for (const [key, names] of Object.entries(aliases)) {
-    if (names.includes(normalized)) return ({ S:39.89, M:39.89, L:39.89, XL:39.89, "2XL":42.89, "3XL":45.89 })[key];
-  }
+  if (Object.prototype.hasOwnProperty.call(prices, token)) return prices[token];
   throw new Error("This shirt size does not have a DarZ price yet. Please choose another size.");
 }
 
