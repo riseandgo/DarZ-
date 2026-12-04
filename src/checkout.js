@@ -3,7 +3,7 @@
 const express = require("express");
 const crypto = require("node:crypto");
 const { db } = require("./db");
-const { cleanText, validEmail } = require("./auth");
+const { cleanText, validEmail, requireOwner } = require("./auth");
 const rateLimit = require("express-rate-limit");
 
 const router = express.Router();
@@ -28,6 +28,8 @@ CREATE TABLE IF NOT EXISTS orders (
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 `);
+const quoteColumns = db.prepare("PRAGMA table_info(checkout_quotes)").all().map(column => column.name);
+if (!quoteColumns.includes("test_only")) db.exec("ALTER TABLE checkout_quotes ADD COLUMN test_only INTEGER NOT NULL DEFAULT 0");
 
 async function printful(path, body) {
   if (!process.env.PRINTFUL_API_TOKEN) throw new Error("Printful connection is not configured.");
@@ -62,7 +64,7 @@ function addressFrom(body) {
   }
   return { name, email, address1, address2, city, state_code: state, country_code: "AU", zip };
 }
-function loadCart(input) {
+function loadCart(input, allowDraft = false) {
   if (!Array.isArray(input) || input.length < 1 || input.length > 10) throw new Error("Your bag is invalid. Please refresh it.");
   const items = [];
   for (const line of input) {
@@ -72,7 +74,9 @@ function loadCart(input) {
     if (!slug || !Number.isSafeInteger(qty) || qty < 1 || qty > 10 || !Number.isSafeInteger(variantId) || variantId < 1) {
       throw new Error("A product option or quantity is invalid.");
     }
-    const row = db.prepare("SELECT * FROM products WHERE slug=? AND status='published'").get(slug);
+    const row = allowDraft
+      ? db.prepare("SELECT * FROM products WHERE slug=? AND status IN ('draft','published')").get(slug)
+      : db.prepare("SELECT * FROM products WHERE slug=? AND status='published'").get(slug);
     if (!row || row.price_mode !== "price" || row.price_aud == null) throw new Error("A product in your bag is no longer available.");
     const link = db.prepare("SELECT variants_json FROM printful_product_links WHERE local_product_id=?").get(row.id);
     let variants = [];
@@ -90,10 +94,10 @@ function loadCart(input) {
   return items;
 }
 
-router.post("/checkout/quote", quoteLimiter, async (req, res) => {
+async function createQuote(req, res, allowDraft = false) {
   try {
     const shipping = addressFrom(req.body || {});
-    const items = loadCart(req.body?.items);
+    const items = loadCart(req.body?.items, allowDraft);
     const subtotal = items.reduce((sum, item) => sum + item.unitCents * item.quantity, 0);
     const result = await printful("/shipping/rates", {
       recipient: shipping,
@@ -115,22 +119,25 @@ router.post("/checkout/quote", quoteLimiter, async (req, res) => {
     if (!rates.length) return res.status(422).json({ error: "Printful did not return an Australian shipping option for this bag." });
     const id = crypto.randomUUID();
     db.prepare(`INSERT INTO checkout_quotes
-      (id,email,customer_name,shipping_json,items_json,rates_json,subtotal_cents,expires_at)
-      VALUES (?,?,?,?,?,?,?,?)`).run(id, shipping.email, shipping.name, JSON.stringify(shipping),
-      JSON.stringify(items), JSON.stringify(rates), subtotal, Date.now() + 15 * 60 * 1000);
+      (id,email,customer_name,shipping_json,items_json,rates_json,subtotal_cents,expires_at,test_only)
+      VALUES (?,?,?,?,?,?,?,?,?)`).run(id, shipping.email, shipping.name, JSON.stringify(shipping),
+      JSON.stringify(items), JSON.stringify(rates), subtotal, Date.now() + 15 * 60 * 1000, allowDraft ? 1 : 0);
     res.json({ quoteId: id, expiresInSeconds: 900, subtotalCents: subtotal, rates });
   } catch (error) {
     res.status(400).json({ error: error.message || "Could not calculate shipping." });
   }
-});
+}
+router.post("/checkout/quote", quoteLimiter, (req, res) => createQuote(req, res, false));
+router.post("/owner/checkout/test/quote", requireOwner, quoteLimiter, (req, res) => createQuote(req, res, true));
 
-router.post("/checkout/create", checkoutLimiter, async (req, res) => {
+async function createCheckout(req, res) {
   let orderId = null;
   try {
     const quoteId = cleanText(req.body?.quoteId, 80);
     const rateId = cleanText(req.body?.rateId, 80);
     const quote = db.prepare("SELECT * FROM checkout_quotes WHERE id=?").get(quoteId);
     if (!quote || quote.expires_at < Date.now()) return res.status(400).json({ error: "Your shipping quote expired. Please calculate shipping again." });
+    if (quote.test_only && req.user?.role !== "owner") return res.status(403).json({ error: "Owner access is required for this private product test." });
     const rates = JSON.parse(quote.rates_json);
     const rate = rates.find(item => item.id === rateId);
     if (!rate) return res.status(400).json({ error: "Choose one of the shipping options shown." });
@@ -184,7 +191,9 @@ router.post("/checkout/create", checkoutLimiter, async (req, res) => {
     if (orderId) db.prepare("UPDATE orders SET status='checkout_error',error=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").run(String(error.message).slice(0, 500), orderId);
     res.status(400).json({ error: error.message || "Could not start checkout." });
   }
-});
+}
+router.post("/checkout/create", checkoutLimiter, createCheckout);
+router.post("/owner/checkout/test/create", requireOwner, checkoutLimiter, createCheckout);
 
 function verifyStripe(raw, signature, secret) {
   if (!Buffer.isBuffer(raw) || !signature || !secret) return false;
