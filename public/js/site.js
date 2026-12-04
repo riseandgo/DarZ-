@@ -158,9 +158,9 @@
       else if (STATIC[path]) { html = S[STATIC[path]](); title = STATIC[path]; after = () => { if (path === "/configure") S.wireConfig(); if (path === "/contact") { S.wireContact(); const subj = new URLSearchParams(location.search).get("subject"); if (subj) { $("#contactTopic").value = "Product enquiry"; $("#contactMessage").value = `I'd like to know more about: ${subj}\n\n`; } } }; }
       else if (path === "/account") { html = accountPage(); after = wireAccount; title = "My DarZ"; }
       else if (path === "/setup") { html = await setupPage(); after = wireSetup; title = "Setup"; }
-      else if (path === "/wear" || path === "/wear/bag") {
+      else if (path === "/wear" || path === "/wear/bag" || path === "/wear/order-success") {
         html = await DarZWear.page(path);
-        title = path === "/wear/bag" ? "Shopping bag" : "DarZ Wear";
+        title = path === "/wear/bag" ? "Shopping bag" : path === "/wear/order-success" ? "Order received" : "DarZ Wear";
         after = DarZWear.wire;
       }
       else if (path === "/products") { html = await productsPage(location.search); title = "Products"; }
