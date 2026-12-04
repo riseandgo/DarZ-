@@ -1,5 +1,5 @@
-// DarZ checkout: server-authoritative prices, Printful shipping quotes,
-// Stripe Checkout sessions and paid-order-to-Printful draft handoff.
+// DarZ checkout: server-authoritative prices, Printful shipping selection,
+// free customer shipping, Stripe Checkout sessions and Printful draft handoff.
 const express = require("express");
 const crypto = require("node:crypto");
 const { db } = require("./db");
@@ -167,7 +167,9 @@ async function createQuote(req, res, allowDraft = false) {
       Number.isFinite(Number(rate.rate)) && Number(rate.rate) >= 0
     ).map(rate => ({
       id: String(rate.id).slice(0, 80), name: String(rate.name || rate.id).slice(0, 100),
-      cents: cents(rate.rate), currency: "AUD",
+      // DarZ product prices already include customer shipping; retain the
+      // Printful rate ID for fulfilment, but never charge shipping again.
+      cents: 0, currency: "AUD",
       minDays: Number.isFinite(Number(rate.minDeliveryDays)) ? Number(rate.minDeliveryDays) : null,
       maxDays: Number.isFinite(Number(rate.maxDeliveryDays)) ? Number(rate.maxDeliveryDays) : null
     }));
@@ -235,10 +237,12 @@ async function createCheckout(req, res) {
       params.set(`line_items[${index}][quantity]`, String(item.quantity));
       index++;
     }
-    params.set(`line_items[${index}][price_data][currency]`, "aud");
-    params.set(`line_items[${index}][price_data][unit_amount]`, String(rate.cents));
-    params.set(`line_items[${index}][price_data][product_data][name]`, "Shipping — " + rate.name);
-    params.set(`line_items[${index}][quantity]`, "1");
+    if (rate.cents > 0) {
+      params.set(`line_items[${index}][price_data][currency]`, "aud");
+      params.set(`line_items[${index}][price_data][unit_amount]`, String(rate.cents));
+      params.set(`line_items[${index}][price_data][product_data][name]`, "Shipping — " + rate.name);
+      params.set(`line_items[${index}][quantity]`, "1");
+    }
     const response = await fetch("https://api.stripe.com/v1/checkout/sessions", {
       method: "POST",
       headers: {
