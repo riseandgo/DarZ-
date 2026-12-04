@@ -104,7 +104,7 @@
       <section class="wear-section" id="wear-products">
         <div class="wear-heading">
           <div><span class="wear-kicker">THE FIRST DROP</span><h2>Wear the journey.</h2></div>
-          <a class="btn btn-ink" href="/wear/bag">Cart (${bagCount()})</a>
+          <a class="btn btn-ink" href="/wear/cart">Cart (${bagCount()})</a>
         </div>
         ${products.length
           ? `<div class="wear-grid">${products.map(productCard).join("")}</div>`
@@ -138,7 +138,7 @@
   }
   async function page(path) {
     if (path === "/wear/bag" || path === "/wear/cart") return bagPage();
-    if (path === "/wear/order-success") return `<section class="wear-section"><span class="wear-kicker">DARZ WEAR · CHECKOUT</span><h1>Thanks for your order.</h1><p>Stripe has returned you to DarZ. We are confirming the payment securely and, once confirmed, preparing your order with Printful.</p><p>Please do not submit the same order again. Your bag has been kept until payment confirmation.</p><a class="btn" href="/wear">Back to DarZ Wear</a></section>`;
+    if (path === "/wear/order-success") return `<section class="wear-section"><span class="wear-kicker">DARZ WEAR · CHECKOUT</span><h1>Thanks for your order.</h1><p>Stripe has returned you to DarZ. We are confirming the payment securely and, once confirmed, preparing your order with Printful.</p><p>Please do not submit the same order again. Your cart has been kept until payment confirmation.</p><a class="btn" href="/wear">Back to DarZ Wear</a></section>`;
     return await shopPage();
   }
 
@@ -166,7 +166,9 @@
           }
           button.textContent = "Added to cart ✓";
           const bagLink = document.querySelector(".wear-heading .btn");
-          if (bagLink) bagLink.textContent = `Shopping bag (${bagCount()})`;
+          if (bagLink) bagLink.textContent = `Cart (${bagCount()})`;
+          const headerCart = document.querySelector('.nav-actions a[href="/wear/cart"]');
+          if (headerCart) headerCart.innerHTML = `Cart <span class="cart-count">${bagCount()}</span>`;
         } catch (e) { button.textContent = e.message; }
       });
     });
@@ -176,7 +178,7 @@
         const items = bag();
         items.splice(Number(button.dataset.remove), 1);
         save(items);
-        DarZ.go("/wear/bag");
+        DarZ.go("/wear/cart");
       });
     });
 
