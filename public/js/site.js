@@ -44,7 +44,7 @@
     links.push(...s.nav.main.filter(l => !["/studio", "/configure"].includes(String(l.href).split("?")[0].replace(/\/$/, ""))).map(l => [l.href, l.label]));
     $("#mainNav").innerHTML = links.map(([h, l]) => `<a href="${esc(h)}">${esc(l)}</a>`).join("");
     $("#navActions").innerHTML = (me?.role === "owner" ? `<a class="btn btn-small" href="/admin">Owner panel</a>` : "") +
-      `<a class="btn btn-small btn-dark" href="/account">${me ? esc(me.name.split(" ")[0]) : "My DarZ"}</a>`;
+      `<a class="btn btn-small btn-dark" href="/wear/cart">Cart <span class="cart-count">${DarZWear.cartCount()}</span></a><a class="btn btn-small btn-dark" href="/account">${me ? esc(me.name.split(" ")[0]) : "My DarZ"}</a>`;
     const footerPages = [["wear","DarZ Wear"],["scents","DarZ Scents"],["mini","DarZ Mini"],["gear","DarZ Gear"],["mech","DarZ Mech"],["carz","DarZ CarZ"],["products","All products"],["about","About DarZ"]];
     $("#footerLinks").innerHTML = `<h3 style="font-size:18px">Explore DarZ</h3>${footerPages.filter(([slug]) => visible(slug) && (slug !== "products" || s.categories.length)).map(([slug,label]) => `<a href="/${slug}">${label}</a>`).join("")}${s.nav.footer.filter(l => !["/studio", "/configure"].includes(String(l.href).split("?")[0].replace(/\/$/, ""))).map(l => `<a href="${esc(l.href)}">${esc(l.label)}</a>`).join("")}`;
     $("#footerCats").innerHTML = `<h3 style="font-size:18px">Get in touch</h3><a href="/contact">General enquiries</a><a href="/support">Customer support</a><a href="/account">Customer account</a>${st.contactEmail ? `<a href="mailto:${esc(st.contactEmail)}">${esc(st.contactEmail)}</a>` : ""}${st.contactPhone ? `<a href="tel:${esc(st.contactPhone.replace(/[^\d+]/g, ""))}">${esc(st.contactPhone)}</a>` : ""}${s.categories.length ? `<h3 style="font-size:18px;margin-top:22px">Products</h3>${s.categories.map(c => `<a href="/products?category=${esc(c.slug)}">${esc(c.name)}</a>`).join("")}` : ""}`;
@@ -158,9 +158,9 @@
       else if (STATIC[path]) { html = S[STATIC[path]](); title = STATIC[path]; after = () => { if (path === "/configure") S.wireConfig(); if (path === "/contact") { S.wireContact(); const subj = new URLSearchParams(location.search).get("subject"); if (subj) { $("#contactTopic").value = "Product enquiry"; $("#contactMessage").value = `I'd like to know more about: ${subj}\n\n`; } } }; }
       else if (path === "/account") { html = accountPage(); after = wireAccount; title = "My DarZ"; }
       else if (path === "/setup") { html = await setupPage(); after = wireSetup; title = "Setup"; }
-      else if (path === "/wear" || path === "/wear/bag" || path === "/wear/order-success") {
+      else if (path === "/wear" || path === "/wear/bag" || path === "/wear/cart" || path === "/wear/order-success") {
         html = await DarZWear.page(path);
-        title = path === "/wear/bag" ? "Shopping bag" : path === "/wear/order-success" ? "Order received" : "DarZ Wear";
+        title = (path === "/wear/bag" || path === "/wear/cart") ? "Cart" : path === "/wear/order-success" ? "Order received" : "DarZ Wear";
         after = DarZWear.wire;
       }
       else if (path === "/products") { html = await productsPage(location.search); title = "Products"; }
