@@ -31,20 +31,61 @@ CREATE TABLE IF NOT EXISTS orders (
 const quoteColumns = db.prepare("PRAGMA table_info(checkout_quotes)").all().map(column => column.name);
 if (!quoteColumns.includes("test_only")) db.exec("ALTER TABLE checkout_quotes ADD COLUMN test_only INTEGER NOT NULL DEFAULT 0");
 
-async function printful(path, body) {
+function printfulHeaders() {
   if (!process.env.PRINTFUL_API_TOKEN) throw new Error("Printful connection is not configured.");
+  return {
+    Authorization: "Bearer " + process.env.PRINTFUL_API_TOKEN,
+    "X-PF-Store-Id": String(process.env.PRINTFUL_STORE_ID || "19178167"),
+    "Content-Type": "application/json"
+  };
+}
+function printfulError(data, fallback) {
+  const detail = data?.result?.message || data?.error?.message ||
+    (typeof data?.result === "string" ? data.result : "") ||
+    (typeof data?.error === "string" ? data.error : "");
+  return new Error(detail || fallback || "Printful request failed.");
+}
+async function printful(path, body) {
   const response = await fetch("https://api.printful.com" + path, {
-    method: "POST",
-    headers: {
-      Authorization: "Bearer " + process.env.PRINTFUL_API_TOKEN,
-      "X-PF-Store-Id": String(process.env.PRINTFUL_STORE_ID || "19178167"),
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify(body)
+    method: "POST", headers: printfulHeaders(), body: JSON.stringify(body)
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok || data.code >= 400) throw new Error(data.result || data.error || "Printful request failed.");
+  if (!response.ok || data.code >= 400) throw printfulError(data, "Printful request failed (" + response.status + ").");
   return data.result;
+}
+async function findPrintfulOrder(externalId) {
+  const response = await fetch("https://api.printful.com/orders/@" + encodeURIComponent(externalId), {
+    method: "GET", headers: printfulHeaders()
+  });
+  const data = await response.json().catch(() => ({}));
+  if (response.status === 404 || data.code === 404) return null;
+  if (!response.ok || data.code >= 400) throw printfulError(data, "Could not check the existing Printful order.");
+  return data.result || null;
+}
+async function sendOrderToPrintful(order) {
+  // Printful allows at most 32 characters for an order External ID.
+  // Reuse the same deterministic ID and check Printful before creating anything.
+  const externalId = order.id.replace(/-/g, "");
+  const existing = await findPrintfulOrder(externalId);
+  if (existing?.id) return String(existing.id);
+
+  const shipping = JSON.parse(order.shipping_json);
+  const items = JSON.parse(order.items_json);
+  const draft = await printful("/orders?update_existing=true", {
+    external_id: externalId,
+    shipping: order.shipping_method,
+    recipient: {
+      name: shipping.name, email: shipping.email, address1: shipping.address1,
+      address2: shipping.address2, city: shipping.city, state_code: shipping.state_code,
+      country_code: shipping.country_code, zip: shipping.zip
+    },
+    items: items.map(item => ({
+      sync_variant_id: item.syncVariantId, quantity: item.quantity,
+      retail_price: (item.unitCents / 100).toFixed(2), name: item.name
+    }))
+  });
+  if (!draft?.id) throw new Error("Printful did not return an order ID.");
+  return String(draft.id);
 }
 function cents(value) {
   const n = Number(value);
@@ -245,29 +286,37 @@ async function handleStripeWebhook(req, res) {
   const claim = db.prepare("UPDATE orders SET status='fulfilment_processing',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status IN ('checkout_created','paid','fulfilment_error')").run(order.id);
   if (!claim.changes) return res.json({ received: true });
   try {
-    const shipping = JSON.parse(order.shipping_json);
-    const items = JSON.parse(order.items_json);
-    const draft = await printful("/orders", {
-      // Printful External IDs are limited to 32 characters; a UUID without hyphens is exactly 32.
-      external_id: order.id.replace(/-/g, ""),
-      shipping: order.shipping_method,
-      recipient: {
-        name: shipping.name, email: shipping.email, address1: shipping.address1,
-        address2: shipping.address2, city: shipping.city, state_code: shipping.state_code,
-        country_code: shipping.country_code, zip: shipping.zip
-      },
-      items: items.map(item => ({
-        sync_variant_id: item.syncVariantId, quantity: item.quantity,
-        retail_price: (item.unitCents / 100).toFixed(2), name: item.name
-      }))
-    });
-    db.prepare("UPDATE orders SET status='printful_draft',printful_order_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=?")
-      .run(String(draft.id), order.id);
+    const printfulOrderId = await sendOrderToPrintful(order);
+    db.prepare("UPDATE orders SET status='printful_draft',printful_order_id=?,error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=?")
+      .run(printfulOrderId, order.id);
   } catch (error) {
     db.prepare("UPDATE orders SET status='fulfilment_error',error=?,updated_at=CURRENT_TIMESTAMP WHERE id=?")
       .run(String(error.message).slice(0, 500), order.id);
   }
   res.json({ received: true });
 }
+
+// Owner-only recovery for orders Stripe has already confirmed as paid but Printful rejected.
+router.post("/owner/checkout/orders/:id/retry", requireOwner, async (req, res) => {
+  const id = cleanText(req.params.id, 80);
+  const order = db.prepare("SELECT * FROM orders WHERE id=?").get(id);
+  if (!order) return res.status(404).json({ error: "Order not found." });
+  if (order.printful_order_id) return res.status(409).json({ error: "This order already has a Printful order." });
+  if (order.status !== "fulfilment_error") {
+    return res.status(409).json({ error: "Only paid orders with a Printful fulfilment error can be retried." });
+  }
+  const claim = db.prepare("UPDATE orders SET status='fulfilment_processing',error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='fulfilment_error' AND printful_order_id IS NULL").run(id);
+  if (!claim.changes) return res.status(409).json({ error: "This order is already being processed." });
+  try {
+    const printfulOrderId = await sendOrderToPrintful(order);
+    db.prepare("UPDATE orders SET status='printful_draft',printful_order_id=?,error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=?")
+      .run(printfulOrderId, id);
+    return res.json({ success: true, status: "printful_draft", printfulOrderId });
+  } catch (error) {
+    db.prepare("UPDATE orders SET status='fulfilment_error',error=?,updated_at=CURRENT_TIMESTAMP WHERE id=?")
+      .run(String(error.message).slice(0, 500), id);
+    return res.status(502).json({ error: error.message || "Printful order retry failed." });
+  }
+});
 
 module.exports = { router, handleStripeWebhook };
