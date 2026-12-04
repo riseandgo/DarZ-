@@ -1078,3 +1078,7 @@ input:focus,select:focus,textarea:focus{border-color:#075da5;box-shadow:0 0 0 2p
   .site-header .nav-actions .btn{min-height:34px;padding:0 7px;font-size:10px}
   .site-header .menu-toggle{padding:7px 8px;font-size:11px}
 }
+
+/* Keep the account action visible on the light site header. */
+.site-header .nav-actions .btn-dark{background:#101f35;color:#fff;border-color:#101f35;box-shadow:none}
+.site-header .nav-actions .btn-dark:hover{background:#203955;border-color:#203955;color:#fff}
