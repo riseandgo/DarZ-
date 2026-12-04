@@ -15,14 +15,14 @@
     localStorage.setItem(KEY, JSON.stringify(items));
   }
 
-  function add(product, size, colour, syncVariantId = null) {
+  function add(product, size, colour, syncVariantId = null, unitPrice = product.priceAud) {
     const items = bag();
     const found = items.find(x => x.slug === product.slug && x.size === size && x.colour === colour && x.syncVariantId === syncVariantId);
     if (found) found.quantity += 1;
     else items.push({
       slug: product.slug,
       name: product.name,
-      price: Number(product.priceAud),
+      price: Number(unitPrice),
       image: DarZ.safeImg((product.images || [])[0]),
       size, colour, syncVariantId, quantity: 1
     });
@@ -39,9 +39,17 @@
 
   function productCard(p) {
     const price = Number(p.priceAud);
-    const purchasable = p.priceMode !== "coming_soon" &&
-      p.priceMode !== "poa" && p.priceAud != null &&
-      Number.isFinite(price) && price >= 0;
+    const pricedVariants = (p.printfulVariants || []).filter(v =>
+      v.synced && v.catalogVariantId && v.currency === "AUD" &&
+      Number.isFinite(v.retailPrice) && v.retailPrice >= 0
+    );
+    const printfulPriced = pricedVariants.length > 0;
+    const startingPrice = printfulPriced
+      ? Math.min(...pricedVariants.map(v => v.retailPrice)) : price;
+    const purchasable = printfulPriced || (
+      p.priceMode !== "coming_soon" && p.priceMode !== "poa" &&
+      p.priceAud != null && Number.isFinite(price) && price >= 0
+    );
     const img = DarZ.safeImg((p.images || [])[0]);
     return `
       <article class="wear-card">
@@ -52,14 +60,15 @@
           <span class="wear-kicker">DARZ WEAR · FIRST TRACKS</span>
           <h2>${esc(p.name)}</h2>
           <p>${esc(p.summary || p.description || "A DarZ Wear design.")}</p>
-          <div class="wear-price">${purchasable ? money(price) : esc(DarZ.priceShort(p) || "Price to be announced")}</div>
+          <div class="wear-price">${purchasable ? (printfulPriced ? `From ${money(startingPrice)}` : money(price)) : esc(DarZ.priceShort(p) || "Price to be announced")}</div>
           ${purchasable ? `
             ${Array.isArray(p.printfulVariants) && p.printfulVariants.length ? `
               <label>Size & colour
                 <select data-variant="${esc(p.slug)}">
                   ${p.printfulVariants.map(v => {
                     const label = [v.size, v.colour].filter(Boolean).join(" · ") || v.name || `Variant ${v.syncVariantId}`;
-                    return `<option value="${v.syncVariantId}" ${v.synced ? "" : "disabled"}>${esc(label)}</option>`;
+                    const available = v.synced && v.catalogVariantId && v.currency === "AUD" && Number.isFinite(v.retailPrice) && v.retailPrice >= 0;
+                    return `<option value="${v.syncVariantId}" ${available ? "" : "disabled"}>${esc(label)}${available ? ` — ${money(v.retailPrice)}` : ""}</option>`;
                   }).join("")}
                 </select>
               </label>
@@ -145,7 +154,11 @@
           if (variantSelect) {
             const variant = (product.printfulVariants || []).find(v => String(v.syncVariantId) === variantSelect.value);
             if (!variant) { button.textContent = "Choose an available option"; return; }
-            add(product, variant.size || variant.name || "Selected option", variant.colour || "", variant.syncVariantId);
+            if (!variant.synced || !variant.catalogVariantId || variant.currency !== "AUD" || !Number.isFinite(variant.retailPrice) || variant.retailPrice < 0) {
+              button.textContent = "Choose an available option";
+              return;
+            }
+            add(product, variant.size || variant.name || "Selected option", variant.colour || "", variant.syncVariantId, variant.retailPrice);
           } else {
             const size = document.querySelector(`[data-size="${CSS.escape(slug)}"]`).value;
             const colour = document.querySelector(`[data-colour="${CSS.escape(slug)}"]`).value;
