@@ -449,6 +449,7 @@
   async function printfulPage() {
     main.innerHTML = head("Printful", "Connect DarZ Wear to your Printful store and check the exact blank products before syncing artwork.") +
       `<div class="card" id="pfStatus"><p class="hint">Checking your Printful connection…</p></div>
+       <div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><div><h3>Products in your Printful store</h3><p class="hint">Import a synced product into DarZ as a private draft. It will not appear in the public shop until you publish it.</p></div><button class="btn" id="pfRefresh">Refresh products</button></div><div id="pfSynced" style="margin-top:12px"><p class="hint">Loading synced products…</p></div></div>
        <div class="card" style="margin-top:16px"><h3>Find a blank product</h3><p class="hint">Search the Printful catalogue by product name, brand or model. Start with “Gildan 5000”.</p>
          <form id="pfSearch" class="row" style="margin-top:12px"><input id="pfQuery" value="Gildan 5000" maxlength="100" placeholder="e.g. Gildan 5000" style="flex:1;min-width:180px"><button class="btn primary" type="submit">Search catalogue</button></form>
          <div id="pfResults" style="margin-top:14px"></div>
@@ -460,6 +461,24 @@
     } catch (e) {
       statusEl.innerHTML = `<div class="row" style="justify-content:space-between"><div><h3>Store connection</h3><p class="hint">${esc(e.message)}</p></div><span class="pill new">Needs attention</span></div>`;
     }
+    const syncedEl = $("#pfSynced");
+    const loadSynced = async () => {
+      syncedEl.innerHTML = '<p class="hint">Loading products from Printful…</p>';
+      try {
+        const { products } = await call(`${OWN}/printful/synced`);
+        syncedEl.innerHTML = products.length ? `<div class="tablewrap"><table><thead><tr><th>Product</th><th>Variants</th><th>Status</th><th></th></tr></thead><tbody>${products.map(p => `<tr><td><div class="row" style="gap:10px;align-items:center">${p.thumbnail ? `<img src="${esc(p.thumbnail)}" alt="" style="width:54px;height:54px;object-fit:contain;border-radius:6px">` : ""}<b>${esc(p.name)}</b></div></td><td>${p.synced}/${p.variants}</td><td>${p.importedProductId ? '<span class="pill pub">Imported</span>' : '<span class="pill">Ready to import</span>'}</td><td>${p.importedProductId ? '<a class="btn sm" href="#products">Open Product Manager</a>' : `<button class="btn sm primary" data-pf-import="${p.id}">Import as draft</button>`}</td></tr>`).join("")}</tbody></table></div>` : '<div class="empty">No synced products found yet. Publish a product from Printful, then refresh this list.</div>';
+        syncedEl.querySelectorAll("[data-pf-import]").forEach(button => button.onclick = async () => {
+          button.disabled = true; button.textContent = "Importing…";
+          try {
+            const result = await call(`${OWN}/printful/import/${encodeURIComponent(button.dataset.pfImport)}`, { method: "POST", body: {} });
+            toast(result.message); await loadSynced();
+          } catch (e) { button.disabled = false; button.textContent = "Import as draft"; fail(e); }
+        });
+      } catch (e) { syncedEl.innerHTML = `<div class="notice warn">${esc(e.message)}</div>`; }
+    };
+    $("#pfRefresh").onclick = loadSynced;
+    await loadSynced();
+
     const showDetails = async id => {
       detailsEl.innerHTML = `<div class="card"><p class="hint">Loading product variants…</p></div>`;
       try {
