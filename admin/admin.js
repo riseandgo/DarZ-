@@ -66,7 +66,7 @@
   }
 
   // ----- navigation -----
-  const SECTIONS = [["overview", "Overview"], ["studio", "Design Studio"], ["products", "Product Manager"], ["pages", "Page Manager"], ["media", "Media Library"], ["customers", "Customer Accounts"], ["enquiries", "Customer Enquiries"], ["settings", "Website Settings"], ["code", "Code Studio"]];
+  const SECTIONS = [["overview", "Overview"], ["studio", "Design Studio"], ["products", "Product Manager"], ["pages", "Page Manager"], ["media", "Media Library"], ["customers", "Customer Accounts"], ["enquiries", "Customer Enquiries"], ["settings", "Website Settings"], ["printful", "Printful"], ["code", "Code Studio"]];
   let dirtyFn = null, currentHash = "", newEnq = 0;
   const go = h => { location.hash = h; };
   function drawNav(active) {
@@ -91,6 +91,7 @@
       else if (sec === "customers") await customers();
       else if (sec === "enquiries") await enquiries();
       else if (sec === "settings") await settingsPage();
+      else if (sec === "printful") await printfulPage();
       else if (sec === "code") { dirtyFn = DarZCodeStudio.isDirty; await DarZCodeStudio.render(main); }
       else go("overview");
     } catch (e) { main.innerHTML = `<div class="notice warn">${esc(e.message)}</div>`; }
@@ -442,6 +443,42 @@
       <button class="btn primary" id="sSave">Save settings</button></div>`;
     bind(main, s, () => {});
     $("#sSave").onclick = async () => { try { const r = await call(`${OWN}/settings`, { method: "PUT", body: s }); snap = JSON.stringify(s); toast(r.message); } catch (e) { fail(e); } };
+  }
+
+  // ---------- Printful ----------
+  async function printfulPage() {
+    main.innerHTML = head("Printful", "Connect DarZ Wear to your Printful store and check the exact blank products before syncing artwork.") +
+      `<div class="card" id="pfStatus"><p class="hint">Checking your Printful connection…</p></div>
+       <div class="card" style="margin-top:16px"><h3>Find a blank product</h3><p class="hint">Search the Printful catalogue by product name, brand or model. Start with “Gildan 5000”.</p>
+         <form id="pfSearch" class="row" style="margin-top:12px"><input id="pfQuery" value="Gildan 5000" maxlength="100" placeholder="e.g. Gildan 5000" style="flex:1;min-width:180px"><button class="btn primary" type="submit">Search catalogue</button></form>
+         <div id="pfResults" style="margin-top:14px"></div>
+       </div><div id="pfDetails" style="margin-top:16px"></div>`;
+    const statusEl = $("#pfStatus"), resultsEl = $("#pfResults"), detailsEl = $("#pfDetails");
+    try {
+      const s = await call(`${OWN}/printful/status`);
+      statusEl.innerHTML = `<div class="row" style="justify-content:space-between"><div><h3>Store connection</h3><p style="margin:5px 0 0"><b>${esc(s.store.name)}</b> · Store ID ${esc(s.store.id)}</p></div><span class="pill pub">Connected</span></div><p class="hint" style="margin-top:10px">${s.productCount} synced product${s.productCount === 1 ? "" : "s"} in Printful. Your catalogue and artwork can now be prepared.</p>`;
+    } catch (e) {
+      statusEl.innerHTML = `<div class="row" style="justify-content:space-between"><div><h3>Store connection</h3><p class="hint">${esc(e.message)}</p></div><span class="pill new">Needs attention</span></div>`;
+    }
+    const showDetails = async id => {
+      detailsEl.innerHTML = `<div class="card"><p class="hint">Loading product variants…</p></div>`;
+      try {
+        const { product: p } = await call(`${OWN}/printful/catalog/${encodeURIComponent(id)}`);
+        detailsEl.innerHTML = `<div class="card"><div class="row" style="align-items:flex-start;gap:16px">${p.image ? `<img src="${esc(p.image)}" alt="" style="width:110px;max-width:30%;object-fit:contain;border-radius:8px">` : ""}<div style="flex:1"><h3>${esc(p.title)}</h3><p class="hint">${esc([p.brand,p.model].filter(Boolean).join(" · "))}</p><p class="hint">Catalogue product ID: ${p.id}</p></div></div>
+          <h4 style="margin:16px 0 8px">Available variants</h4><div class="tablewrap"><table><thead><tr><th>Variant ID</th><th>Size</th><th>Colour</th><th>Availability</th></tr></thead><tbody>${p.variants.map(v => `<tr><td>${v.id}</td><td>${esc(v.size || "—")}</td><td>${esc(v.color || v.name || "—")}</td><td>${v.inStock ? "In stock" : "Check availability"}</td></tr>`).join("") || '<tr><td colspan="4">No variants were returned.</td></tr>'}</tbody></table></div>
+          <p class="hint" style="margin-top:12px">This is catalogue information only. We’ll use the exact variant IDs and print-file requirements when preparing the DarZ shirt for syncing.</p></div>`;
+      } catch (e) { detailsEl.innerHTML = `<div class="notice warn">${esc(e.message)}</div>`; }
+    };
+    const search = async q => {
+      resultsEl.innerHTML = `<p class="hint">Searching Printful…</p>`; detailsEl.innerHTML = "";
+      try {
+        const { products } = await call(`${OWN}/printful/catalog?q=${encodeURIComponent(q)}`);
+        resultsEl.innerHTML = products.length ? `<div class="tablewrap"><table><thead><tr><th>Product</th><th>Model</th><th>Variants</th><th></th></tr></thead><tbody>${products.map(p => `<tr><td><b>${esc(p.title)}</b><br><small>${esc(p.brand || "")}</small></td><td>${esc(p.model || p.typeName || "—")}</td><td>${p.variantCount ?? "—"}</td><td><button class="btn sm primary" data-pf-detail="${p.id}">View variants</button></td></tr>`).join("")}</tbody></table></div>` : '<div class="empty">No matching products found. Try a shorter search, such as “Gildan”.</div>';
+        resultsEl.querySelectorAll("[data-pf-detail]").forEach(b => b.onclick = () => showDetails(b.dataset.pfDetail));
+      } catch (e) { resultsEl.innerHTML = `<div class="notice warn">${esc(e.message)}</div>`; }
+    };
+    $("#pfSearch").onsubmit = e => { e.preventDefault(); const q = $("#pfQuery").value.trim(); if (q.length >= 2) search(q); };
+    search("Gildan 5000");
   }
 
   // ---------- Start ----------
