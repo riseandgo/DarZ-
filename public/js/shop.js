@@ -208,7 +208,9 @@
             <div class="wear-total"><span>Total</span><strong id="wear-grand-total"></strong></div><button class="btn" id="wear-pay-button" type="button">Continue to secure payment ↗</button><p class="status" id="wear-pay-status" role="status" aria-live="polite"></p>`;
           selectedRate = result.rates[0]?.id || null;
           const updateTotal = () => {
-            selectedRate = options.querySelector('input[name="wear-shipping-rate"]:checked')?.value || null;
+            const chosenRate = options.querySelector('input[name="wear-shipping-rate"]:checked');
+            if (chosenRate) selectedRate = chosenRate.value;
+            else if (!selectedRate) selectedRate = result.rates[0]?.id || null;
             const rate = result.rates.find(x => x.id === selectedRate);
             const totalEl = document.querySelector("#wear-grand-total");
             if (totalEl && rate) totalEl.textContent = money((result.subtotalCents + rate.cents) / 100);
