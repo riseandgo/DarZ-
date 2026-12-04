@@ -11,6 +11,13 @@ const AU_STATES = new Set(["NSW","VIC","QLD","SA","WA","TAS","NT","ACT"]);
 const quoteLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 12, standardHeaders: "draft-8", legacyHeaders: false });
 const checkoutLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 8, standardHeaders: "draft-8", legacyHeaders: false });
 
+ // DarZ Wear retail prices are fixed by size and already include customer delivery.
+function darzWearRetailPrice(size, fallback) {
+  const normalized = String(size || "").trim().toUpperCase().replace(/\s+/g, "");
+  const prices = { S: 39.89, M: 39.89, L: 39.89, XL: 39.89, "2XL": 42.89, XXL: 42.89, "3XL": 45.89, XXXL: 45.89 };
+  return Object.prototype.hasOwnProperty.call(prices, normalized) ? prices[normalized] : fallback;
+}
+
 db.exec(`
 CREATE TABLE IF NOT EXISTS checkout_quotes (
   id TEXT PRIMARY KEY, email TEXT NOT NULL, customer_name TEXT NOT NULL,
@@ -127,7 +134,7 @@ function loadCart(input, allowDraft = false) {
     let unitPrice;
     if (variant.retail_price != null) {
       const currency = String(variant.currency || "AUD").toUpperCase();
-      unitPrice = Number(variant.retail_price);
+      unitPrice = darzWearRetailPrice(variant.size, Number(variant.retail_price));
       if (currency !== "AUD" || !Number.isFinite(unitPrice) || unitPrice < 0) {
         throw new Error("The selected Printful option does not have a valid Australian retail price. Refresh the product from Printful.");
       }
