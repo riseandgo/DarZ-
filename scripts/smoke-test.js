@@ -93,7 +93,7 @@ const section = t => console.log("\n" + t);
   // customer restrictions
   await cust.getCsrf(); await cust.post("/api/auth/login", { email: "cara@example.com", password: PW }); await cust.getCsrf();
   r = await cust.get("/api/auth/me"); check("customer is signed in for the access tests", r.json.user?.role === "customer");
-  const adminEndpoints = [["GET", "/api/owner/summary"], ["GET", "/api/owner/products"], ["GET", "/api/owner/users"], ["GET", "/api/owner/enquiries"], ["GET", "/api/owner/media"], ["GET", "/api/owner/settings"], ["POST", "/api/owner/products", { name: "Hack" }], ["POST", "/api/owner/pages", { title: "Hack" }], ["PUT", "/api/owner/products/1", { name: "Hack" }], ["DELETE", "/api/owner/products/1"], ["DELETE", "/api/owner/users/1"], ["PUT", "/api/owner/settings", { slogan: "hacked" }]];
+  const adminEndpoints = [["GET", "/api/owner/summary"], ["GET", "/api/owner/products"], ["GET", "/api/owner/users"], ["GET", "/api/owner/enquiries"], ["GET", "/api/owner/media"], ["GET", "/api/owner/settings"], ["GET", "/api/owner/checkout/orders"], ["POST", "/api/owner/checkout/orders/not-a-real-order/retry", {}], ["POST", "/api/owner/products", { name: "Hack" }], ["POST", "/api/owner/pages", { title: "Hack" }], ["PUT", "/api/owner/products/1", { name: "Hack" }], ["DELETE", "/api/owner/products/1"], ["DELETE", "/api/owner/users/1"], ["PUT", "/api/owner/settings", { slogan: "hacked" }]];
   let allBlocked = true, detail = "";
   for (const [m, u, b] of adminEndpoints) { const x = await cust.req(m, u, b); if (x.status !== 403) { allBlocked = false; detail += `${m} ${u}=${x.status} `; } }
   check("customer is blocked (403) from every owner API endpoint", allBlocked, detail);
