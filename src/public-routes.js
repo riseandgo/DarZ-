@@ -12,15 +12,25 @@ const publicProduct = row => {
   if (!link) return product;
   let raw = [];
   try { raw = JSON.parse(link.variants_json || "[]"); } catch { raw = []; }
-  // Only expose the identifiers and option labels needed by the public product selector.
+  // Expose only the option data needed by the public selector and its displayed prices.
   product.printfulVariants = raw.filter(v => v && v.id != null).map(v => ({
     syncVariantId: Number(v.id),
     catalogVariantId: Number(v.variant_id || 0) || null,
     size: String(v.size || "").slice(0, 40),
     colour: String(v.color || v.color_name || "").slice(0, 60),
     name: String(v.name || "").slice(0, 120),
+    retailPrice: v.retail_price == null ? null : Number(v.retail_price),
+    currency: String(v.currency || "AUD").toUpperCase(),
     synced: v.synced !== false
   })).filter(v => Number.isSafeInteger(v.syncVariantId) && v.syncVariantId > 0);
+  const pricedVariants = product.printfulVariants.filter(v =>
+    v.synced && v.catalogVariantId && v.currency === "AUD" &&
+    Number.isFinite(v.retailPrice) && v.retailPrice >= 0
+  );
+  if (pricedVariants.length) {
+    product.priceAud = Math.min(...pricedVariants.map(v => v.retailPrice));
+    product.priceMode = "price";
+  }
   return product;
 };
 const pubProducts = () => db.prepare("SELECT * FROM products WHERE status='published' ORDER BY published_at DESC, id DESC").all().map(publicProduct);
