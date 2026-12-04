@@ -33,6 +33,26 @@
     return items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   }
 
+  async function refreshCartPrices() {
+    const items = bag();
+    if (!items.length) return;
+    const { products } = await api("/api/products?category=darz-wear");
+    let changed = false;
+    for (const item of items) {
+      const product = products.find(p => p.slug === item.slug);
+      const variant = (product?.printfulVariants || []).find(v =>
+        String(v.syncVariantId) === String(item.syncVariantId)
+      );
+      if (variant && variant.synced && variant.catalogVariantId &&
+          variant.currency === "AUD" && Number.isFinite(variant.retailPrice) &&
+          variant.retailPrice >= 0 && item.price !== variant.retailPrice) {
+        item.price = variant.retailPrice;
+        changed = true;
+      }
+    }
+    if (changed) save(items);
+  }
+
   function bagCount() {
     return bag().reduce((sum, item) => sum + item.quantity, 0);
   }
@@ -137,7 +157,7 @@
       <p class="wear-payment-note">Secure test-mode checkout. DarZ currently ships to Australian addresses only. Payments are processed by Stripe; paid orders are then sent to Printful for fulfilment.</p></aside></div></section>`;
   }
   async function page(path) {
-    if (path === "/wear/bag" || path === "/wear/cart") return bagPage();
+    if (path === "/wear/bag" || path === "/wear/cart") {\n      try { await refreshCartPrices(); } catch {}\n      return bagPage();\n    }
     if (path === "/wear/order-success") return `<section class="wear-section"><span class="wear-kicker">DARZ WEAR · CHECKOUT</span><h1>Thanks for your order.</h1><p>Stripe has returned you to DarZ. We are confirming the payment securely and, once confirmed, preparing your order with Printful.</p><p>Please do not submit the same order again. Your cart has been kept until payment confirmation.</p><a class="btn" href="/wear">Back to DarZ Wear</a></section>`;
     return await shopPage();
   }
