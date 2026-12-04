@@ -110,50 +110,23 @@
 
   function bagPage() {
     const items = bag();
-    if (!items.length) return `
-      <section class="wear-section">
-        <span class="wear-kicker">DARZ WEAR</span>
-        <h1>Your bag is empty.</h1>
-        <p>Looks like you haven't added anything yet.</p>
-        <a class="btn" href="/wear">Explore DarZ Wear</a>
-      </section>`;
-
-    return `
-      <section class="wear-section">
-        <span class="wear-kicker">DARZ WEAR</span>
-        <h1>Your shopping bag.</h1>
-        <div class="wear-bag-layout">
-          <div class="wear-bag-items">
-            ${items.map((item, i) => `
-              <article class="wear-bag-item">
-                ${item.image ? `<img src="${esc(item.image)}" alt="${esc(item.name)}">` : ""}
-                <div>
-                  <h3>${esc(item.name)}</h3>
-                  <p>${esc(item.size)} · ${esc(item.colour)}</p>
-                  <p>Quantity: ${item.quantity}</p>
-                  <strong>${money(item.price * item.quantity)}</strong>
-                  <button class="wear-remove" data-remove="${i}">Remove</button>
-                </div>
-              </article>`).join("")}
-          </div>
-          <aside class="wear-checkout">
-            <h2>Order summary</h2>
-            <div class="wear-total"><span>Subtotal</span><strong>${money(total(items))}</strong></div>
-            <p>Shipping costs and availability will be confirmed by DarZ.</p>
-            <form id="wear-order-form">
-              <label>Your name<input name="name" maxlength="100" required></label>
-              <label>Email address<input name="email" type="email" maxlength="254" required></label>
-              <label>Suburb and postcode<input name="location" maxlength="150" required></label>
-              <label>Extra notes (optional)<textarea name="notes" maxlength="1000"></textarea></label>
-              <button class="btn" type="submit">Submit order enquiry ↗</button>
-              <div class="status" id="wear-order-status" role="status" aria-live="polite"></div>
-            </form>
-            <p class="wear-payment-note">This is an order enquiry, not a completed purchase. No payment is taken. DarZ will confirm stock, shipping and payment arrangements with you.</p>
-          </aside>
-        </div>
-      </section>`;
+    if (!items.length) return `<section class="wear-section"><span class="wear-kicker">DARZ WEAR</span><h1>Your bag is empty.</h1><p>Looks like you haven't added anything yet.</p><a class="btn" href="/wear">Explore DarZ Wear</a></section>`;
+    return `<section class="wear-section"><span class="wear-kicker">DARZ WEAR</span><h1>Your shopping bag.</h1><div class="wear-bag-layout">
+      <div class="wear-bag-items">${items.map((item, i) => `<article class="wear-bag-item">${item.image ? `<img src="${esc(item.image)}" alt="${esc(item.name)}">` : ""}<div><h3>${esc(item.name)}</h3><p>${esc(item.size)}${item.colour ? " · " + esc(item.colour) : ""}</p><p>Quantity: ${item.quantity}</p><strong>${money(item.price * item.quantity)}</strong><button class="wear-remove" data-remove="${i}">Remove</button></div></article>`).join("")}</div>
+      <aside class="wear-checkout"><h2>Order summary</h2><div class="wear-total"><span>Subtotal</span><strong>${money(total(items))}</strong></div>
+      <p>Delivery is calculated using live Printful shipping rates for Australian addresses.</p>
+      <form id="wear-checkout-form">
+        <label>Full name<input name="name" maxlength="100" autocomplete="name" required></label>
+        <label>Email address<input name="email" type="email" maxlength="254" autocomplete="email" required></label>
+        <label>Address line 1<input name="address1" maxlength="200" autocomplete="address-line1" required></label>
+        <label>Address line 2 (optional)<input name="address2" maxlength="200" autocomplete="address-line2"></label>
+        <label>Suburb / town<input name="city" maxlength="100" autocomplete="address-level2" required></label>
+        <label>State<select name="state" autocomplete="address-level1" required><option value="">Choose state</option>${["QLD","NSW","VIC","SA","WA","TAS","NT","ACT"].map(x => `<option value="${x}">${x}</option>`).join("")}</select></label>
+        <label>Postcode<input name="postcode" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="postal-code" required></label>
+        <button class="btn" type="submit">Calculate shipping</button><div class="status" id="wear-order-status" role="status" aria-live="polite"></div>
+      </form><div id="wear-shipping-options"></div>
+      <p class="wear-payment-note">Secure test-mode checkout. DarZ currently ships to Australian addresses only. Payments are processed by Stripe; paid orders are then sent to Printful for fulfilment.</p></aside></div></section>`;
   }
-
   async function page(path) {
     return path === "/wear/bag" ? bagPage() : await shopPage();
   }
@@ -192,48 +165,51 @@
       });
     });
 
-    const form = document.querySelector("#wear-order-form");
-    if (form) form.addEventListener("submit", async e => {
-      e.preventDefault();
+    const form = document.querySelector("#wear-checkout-form");
+    if (form) {
+      let activeQuote = null, selectedRate = null;
       const status = document.querySelector("#wear-order-status");
-      const button = form.querySelector("button[type=submit]");
-      const items = bag();
-      if (!items.length) return;
-      const data = new FormData(form);
-      const lines = items.map(x =>
-        `${x.quantity} x ${x.name} — Option: ${x.size}${x.colour ? `, ${x.colour}` : ""}${x.syncVariantId ? ` — Printful sync variant ID: ${x.syncVariantId}` : ""} — ${money(x.price * x.quantity)}`
-      ).join("\n");
-      const message = [
-        "DARZ WEAR ORDER ENQUIRY",
-        "",
-        lines,
-        "",
-        `Subtotal: ${money(total(items))}`,
-        `Suburb/postcode: ${data.get("location")}`,
-        `Extra notes: ${data.get("notes") || "None"}`,
-        "",
-        "Customer understands this is an enquiry and no payment has been taken."
-      ].join("\n");
-
-      button.disabled = true;
-      status.textContent = "Sending your order enquiry…";
-      try {
-        const result = await api("/api/enquiries", {
-          method: "POST",
-          body: {
-            name: data.get("name"),
-            email: data.get("email"),
-            topic: "DarZ Wear order enquiry",
-            message
-          }
-        });
-        save([]);
-        form.innerHTML = `<h3>Enquiry received.</h3><p>${esc(result.message)}</p><p>DarZ will need to confirm availability, shipping and payment with you.</p><a class="btn" href="/wear">Back to DarZ Wear</a>`;
-      } catch (err) {
-        status.textContent = err.message;
-        button.disabled = false;
-      }
-    });
+      const options = document.querySelector("#wear-shipping-options");
+      form.addEventListener("submit", async e => {
+        e.preventDefault();
+        const button = form.querySelector('button[type="submit"]');
+        const items = bag(); if (!items.length) return;
+        button.disabled = true; options.innerHTML = ""; selectedRate = null;
+        status.textContent = "Calculating Australian delivery options…";
+        try {
+          const data = new FormData(form);
+          const result = await api("/api/checkout/quote", { method: "POST", body: {
+            name: data.get("name"), email: data.get("email"), address1: data.get("address1"),
+            address2: data.get("address2"), city: data.get("city"), state: data.get("state"), postcode: data.get("postcode"),
+            items: items.map(x => ({ slug: x.slug, quantity: x.quantity, syncVariantId: x.syncVariantId }))
+          }});
+          activeQuote = result;
+          status.textContent = "Choose a delivery option:";
+          options.innerHTML = `<div class="wear-shipping-list">${result.rates.map((rate, i) => `<label class="wear-shipping-option"><input type="radio" name="wear-shipping-rate" value="${esc(rate.id)}" ${i === 0 ? "checked" : ""}><span>${esc(rate.name)}</span><strong>${money(rate.cents / 100)}</strong></label>`).join("")}</div><div class="wear-total"><span>Total</span><strong id="wear-grand-total"></strong></div><button class="btn" id="wear-pay-button" type="button">Continue to secure payment ↗</button><p class="status" id="wear-pay-status" role="status" aria-live="polite"></p>`;
+          selectedRate = result.rates[0]?.id || null;
+          const updateTotal = () => {
+            selectedRate = options.querySelector('input[name="wear-shipping-rate"]:checked')?.value || null;
+            const rate = result.rates.find(x => x.id === selectedRate);
+            const totalEl = document.querySelector("#wear-grand-total");
+            if (totalEl && rate) totalEl.textContent = money((result.subtotalCents + rate.cents) / 100);
+          };
+          options.querySelectorAll('input[name="wear-shipping-rate"]').forEach(r => r.addEventListener("change", updateTotal));
+          updateTotal();
+          document.querySelector("#wear-pay-button").addEventListener("click", async () => {
+            const payButton = document.querySelector("#wear-pay-button");
+            const payStatus = document.querySelector("#wear-pay-status");
+            if (!activeQuote || !selectedRate) return;
+            payButton.disabled = true; payStatus.textContent = "Opening secure Stripe checkout…";
+            try {
+              const checkout = await api("/api/checkout/create", { method: "POST", body: { quoteId: activeQuote.quoteId, rateId: selectedRate } });
+              if (!checkout.checkoutUrl || !/^https:\/\/checkout\.stripe\.com\//.test(checkout.checkoutUrl)) throw new Error("Stripe did not return a valid checkout link.");
+              window.location.href = checkout.checkoutUrl;
+            } catch (err) { payStatus.textContent = err.message; payButton.disabled = false; }
+          });
+        } catch (err) { status.textContent = err.message; }
+        finally { button.disabled = false; }
+      });
+    }
   }
 
   window.DarZWear = { page, wire };
