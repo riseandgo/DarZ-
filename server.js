@@ -73,8 +73,9 @@ const ownerPage = (req, res, next) => {
   const user = auth.currentUser(req);
   const isPageRequest = req.path === "/" || req.path.endsWith(".html");
 
-  if (!user || user.role !== "owner") {
-    if (isPageRequest) return res.redirect(303, "/account?next=admin");
+  if (user && user.role !== "owner") return res.status(403).end();
+  if (!user) {
+    if (isPageRequest) return res.redirect(302, "/account?next=admin");
     return res.status(404).end();
   }
 
