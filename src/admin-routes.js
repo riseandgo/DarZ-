@@ -225,7 +225,7 @@ router.post("/printful/mockups/:id", async (req, res) => {
     const detailResponse = await printfulRequest("/store/products/" + encodeURIComponent(printfulId));
     const variants = detailResponse.result?.sync_variants || [];
     if (!variants.length) return bad(res, "Printful returned no synced variants.", 502);
-    const productId = Number(variants.find(v => Number(v.product_id) > 0)?.product_id || 0);
+    const productId = Number(variants.find(v => Number(v.product?.product_id) > 0)?.product?.product_id || 0);
     if (!productId) return bad(res, "Printful did not provide a catalogue product ID for these variants.", 502);
 
     const colours = new Map();
