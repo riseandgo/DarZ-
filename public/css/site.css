@@ -203,6 +203,11 @@
 .wear-bag-item img{width:110px;height:110px;object-fit:cover;background:#e6e8eb}
 .wear-bag-item h3{font-size:24px}
 .wear-bag-item p{font-size:13px;color:#68717b;margin:5px 0}
+.wear-quantity{display:flex;align-items:center;gap:10px;margin:9px 0}
+.wear-quantity button{width:32px;height:32px;border:1px solid #cbd0d5;background:#f4f5f6;color:#111713;font-size:19px;line-height:1;cursor:pointer}
+.wear-quantity button:disabled{opacity:.35;cursor:not-allowed}
+.wear-quantity output{min-width:18px;text-align:center;font-weight:800;font-variant-numeric:tabular-nums}
+.wear-quantity-limit{font-size:10px;color:#68717b;letter-spacing:.04em}
 .wear-remove{border:0;background:none;text-decoration:underline;padding:5px 0;cursor:pointer;font-size:12px}
 .wear-checkout{background:#fff;border:1px solid #dfe2e6;padding:24px}
 .wear-checkout h2{font-size:30px;margin-bottom:20px}
