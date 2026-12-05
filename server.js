@@ -48,6 +48,7 @@ app.use(helmet({
 // Stripe needs the untouched request bytes to verify its webhook signature.
 app.post("/webhooks/stripe", express.raw({ type: "application/json" }), checkout.handleStripeWebhook);
 app.use(express.json({ limit: "256kb" }));
+app.post("/webhooks/printful/:secret", checkout.handlePrintfulWebhook);
 app.use(session({
   name: "DarZ.sid", secret, resave: false, saveUninitialized: false,
   store: new SQLiteStore({ db: "sessions.sqlite", dir: DATA_DIR }),
