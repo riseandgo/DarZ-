@@ -44,7 +44,7 @@
     links.push(...s.nav.main.filter(l => !["/studio", "/configure"].includes(String(l.href).split("?")[0].replace(/\/$/, ""))).map(l => [l.href, l.label]));
     $("#mainNav").innerHTML = links.map(([h, l]) => `<a href="${esc(h)}">${esc(l)}</a>`).join("");
     $("#navActions").innerHTML = (me?.role === "owner" ? `<a class="btn btn-small" href="/admin">Owner panel</a>` : "") +
-      `<a class="btn btn-small btn-dark" href="/account">${me ? esc(me.name.split(" ")[0]) : "My DarZ"}</a>`;
+      `<a class="btn btn-small btn-dark" href="/wear/cart">Cart <span class="cart-count">${DarZWear.cartCount()}</span></a><a class="btn btn-small btn-dark" href="/account">${me ? esc(me.name.split(" ")[0]) : "My DarZ"}</a>`;
     const footerPages = [["wear","DarZ Wear"],["scents","DarZ Scents"],["mini","DarZ Mini"],["gear","DarZ Gear"],["mech","DarZ Mech"],["carz","DarZ CarZ"],["products","All products"],["about","About DarZ"]];
     $("#footerLinks").innerHTML = `<h3 style="font-size:18px">Explore DarZ</h3>${footerPages.filter(([slug]) => visible(slug) && (slug !== "products" || s.categories.length)).map(([slug,label]) => `<a href="/${slug}">${label}</a>`).join("")}${s.nav.footer.filter(l => !["/studio", "/configure"].includes(String(l.href).split("?")[0].replace(/\/$/, ""))).map(l => `<a href="${esc(l.href)}">${esc(l.label)}</a>`).join("")}`;
     $("#footerCats").innerHTML = `<h3 style="font-size:18px">Get in touch</h3><a href="/contact">General enquiries</a><a href="/support">Customer support</a><a href="/account">Customer account</a>${st.contactEmail ? `<a href="mailto:${esc(st.contactEmail)}">${esc(st.contactEmail)}</a>` : ""}${st.contactPhone ? `<a href="tel:${esc(st.contactPhone.replace(/[^\d+]/g, ""))}">${esc(st.contactPhone)}</a>` : ""}${s.categories.length ? `<h3 style="font-size:18px;margin-top:22px">Products</h3>${s.categories.map(c => `<a href="/products?category=${esc(c.slug)}">${esc(c.name)}</a>`).join("")}` : ""}`;
@@ -86,10 +86,45 @@
   function wireAccount() {
     let mode = "login";
     const status = $("#accountStatus");
-    const showDetails = () => {
+    const showDetails = async () => {
       $("#accountForm").classList.add("hidden"); $("#accountSwitch").classList.add("hidden");
       const d = $("#accountDetails"); d.classList.remove("hidden");
-      d.innerHTML = `<h3>Welcome, ${esc(me.name)}</h3><p>${esc(me.email)}</p>${me.role === "owner" ? `<p><a class="btn" href="/admin">Open owner panel</a></p>` : ""}<button class="btn btn-ink" id="signOut">Sign out</button><div class="status" id="signOutStatus" role="status"></div>`;
+      d.innerHTML = `<h3>Welcome, ${esc(me.name)}</h3><p>${esc(me.email)}</p>
+        ${me.role === "owner" ? `<p><a class="btn" href="/admin">Open owner panel</a></p>` : ""}
+        <section class="customer-orders" aria-labelledby="customerOrdersTitle">
+          <h3 id="customerOrdersTitle">Your orders</h3><p class="muted">Your DarZ Wear purchases and their latest status.</p>
+          <div id="customerOrdersList" class="status" role="status" aria-live="polite">Loading your orders…</div>
+        </section>
+        <button class="btn btn-ink" id="signOut">Sign out</button><div class="status" id="signOutStatus" role="status"></div>`;
+      const list = $("#customerOrdersList");
+      try {
+        const result = await api("/api/customer/orders");
+        if (!result.orders.length) {
+          list.innerHTML = '<p>You don’t have any orders yet. Your purchases will appear here.</p>';
+        } else {
+          const labels = {
+            pending: "Awaiting payment", checkout_created: "Payment checkout started",
+            checkout_error: "Checkout could not be started", fulfilment_processing: "Preparing your order",
+            printful_draft: "Order received by our fulfilment partner",
+            shipped: "Shipped — your DarZ gear is on its way",
+            fulfilment_error: "Payment received — fulfilment needs attention"
+          };
+          list.innerHTML = result.orders.map(order => {
+            const date = new Date(String(order.createdAt).replace(" ", "T") + "Z");
+            const when = Number.isNaN(date.getTime()) ? esc(order.createdAt) : esc(date.toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" }));
+            const total = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" }).format((Number(order.totalCents) || 0) / 100);
+            const items = order.items.map(item => `<li>${esc(item.name)} · ${item.quantity}${item.size ? " · " + esc(item.size) : ""}${item.colour ? " · " + esc(item.colour) : ""}</li>`).join("");
+            const tracking = (order.shipments || []).map(shipment => {
+              const details = [shipment.carrier, shipment.service, shipment.trackingNumber ? "Tracking " + shipment.trackingNumber : ""].filter(Boolean).map(esc).join(" · ");
+              const link = /^https:\/\//i.test(String(shipment.trackingUrl || "")) ? `<a href="${esc(shipment.trackingUrl)}" target="_blank" rel="noopener noreferrer">Track shipment ↗</a>` : "";
+              return `<p class="order-tracking">${details || "Shipment dispatched"} ${link}</p>`;
+            }).join("");
+            return `<article class="customer-order"><div><strong>Order #${esc(order.reference)}</strong><span>${when}</span></div><p>${esc(labels[order.status] || "Order status updating")}</p><ul>${items}</ul>${tracking}<strong>${total}</strong></article>`;
+          }).join("");
+        }
+      } catch (error) {
+        list.textContent = error.message || "Your orders could not be loaded right now.";
+      }
       $("#signOut").addEventListener("click", async () => {
         try { await api("/api/auth/logout", { method: "POST", body: {} }); api.resetToken(); me = null; renderChrome(); go("/account", true); }
         catch (e) { $("#signOutStatus").textContent = e.message; }
@@ -158,15 +193,15 @@
       else if (STATIC[path]) { html = S[STATIC[path]](); title = STATIC[path]; after = () => { if (path === "/configure") S.wireConfig(); if (path === "/contact") { S.wireContact(); const subj = new URLSearchParams(location.search).get("subject"); if (subj) { $("#contactTopic").value = "Product enquiry"; $("#contactMessage").value = `I'd like to know more about: ${subj}\n\n`; } } }; }
       else if (path === "/account") { html = accountPage(); after = wireAccount; title = "My DarZ"; }
       else if (path === "/setup") { html = await setupPage(); after = wireSetup; title = "Setup"; }
-      else if (path === "/wear" || path === "/wear/bag" || path === "/wear/order-success") {
+      else if (path === "/wear" || path === "/wear/bag" || path === "/wear/cart" || path === "/wear/order-success") {
         html = await DarZWear.page(path);
-        title = path === "/wear/bag" ? "Shopping bag" : path === "/wear/order-success" ? "Order received" : "DarZ Wear";
+        title = (path === "/wear/bag" || path === "/wear/cart") ? "Cart" : path === "/wear/order-success" ? "Order received" : "DarZ Wear";
         after = DarZWear.wire;
       }
       else if (path === "/products") { html = await productsPage(location.search); title = "Products"; }
       else if (/^\/products\/[a-z0-9-]+$/.test(path)) {
         const { product } = await api("/api/products/" + path.split("/")[2]);
-        html = DarZ.renderProduct(product); title = product.name; after = () => DarZ.wireGallery(app);
+        html = DarZ.renderProduct(product); title = product.name; after = () => { DarZ.wireGallery(app); DarZWear.wireProductDetail(product); };
       } else if (/^\/[a-z0-9-]+$/.test(path)) {
         const { page, products } = await api("/api/pages/" + path.slice(1));
         html = DarZ.renderPage(page, products); title = page.title;

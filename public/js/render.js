@@ -28,19 +28,41 @@
   const specTable = rows => `<dl class="spec-list">${rows.map(r => `<div><dt>${esc(r.label)}</dt><dd>${esc(r.value) || "—"}</dd></div>`).join("")}</dl>`;
 
   function renderProduct(p) {
-    const imgs = (p.images || []).map(safeImg).filter(Boolean);
-    const main = imgs.length ? `<img id="galleryMain" src="${imgs[0]}" alt="${esc(p.name)}">` : productArt(p);
-    const thumbs = imgs.length > 1 ? `<div class="gallery-thumbs">${imgs.map((s, i) => `<button type="button" class="thumb${i ? "" : " on"}" data-thumb="${s}" aria-label="Show image ${i + 1}"><img src="${s}" alt=""></button>`).join("")}</div>` : "";
-    const badge = p.priceMode === "coming_soon" ? "Coming soon" : p.status === "draft" ? "Draft preview" : "";
+    const localImgs = (p.images || []).map(safeImg).filter(Boolean);
+    const printfulImgs = (p.printfulVariants || []).map(v => v.image).filter(Boolean);
+    const imgs = [...new Set([...localImgs, ...printfulImgs])].slice(0, 20);
+    const main = imgs.length ? `<img id="galleryMain" src="${imgs[0]}" alt="${esc(p.name)} mockup" loading="eager">` : productArt(p);
+    const sideMockups = imgs.length > 1 ? `<button type="button" class="gallery-side gallery-side-prev" data-gallery-step="-1" aria-label="Previous mockup"><img src="${esc(imgs[imgs.length - 1])}" alt="" loading="lazy"></button><button type="button" class="gallery-side gallery-side-next" data-gallery-step="1" aria-label="Next mockup"><img src="${esc(imgs[1])}" alt="" loading="lazy"></button>` : "";
+    const thumbs = imgs.length > 1 ? `<div class="gallery-thumbs" aria-label="Product mockups">${imgs.map((s, i) => `<button type="button" class="thumb${i ? "" : " on"}" data-thumb="${esc(s)}" aria-label="Show mockup ${i + 1}"><img src="${esc(s)}" alt="Mockup ${i + 1}" loading="lazy"></button>`).join("")}</div>` : "";
+    const badge = p.status === "draft" ? "Draft preview" : "";
+    const detailVariants = (p.printfulVariants || []).filter(v =>
+      v.synced && v.catalogVariantId && v.currency === "AUD" &&
+      Number.isFinite(v.retailPrice) && v.retailPrice >= 0 && v.size && v.colour
+    );
+    const detailSizes = [...new Set(detailVariants.map(v => v.size))];
+    const detailColours = [...new Set(detailVariants.map(v => v.colour))];
+    const firstVariant = detailVariants[0];
+    const buyControls = firstVariant ? `
+      <div class="product-buy-options">
+        <label for="detailSize">Size
+          <select id="detailSize" data-detail-size>${detailSizes.map(s => `<option value="${esc(s)}" ${s === firstVariant.size ? "selected" : ""}>${esc(s)}</option>`).join("")}</select>
+        </label>
+        <label for="detailColour">Colour
+          <select id="detailColour" data-detail-colour>${detailColours.map(c => `<option value="${esc(c)}" ${c === firstVariant.colour ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>
+        </label>
+        <div class="price" data-detail-price>${esc(money(firstVariant.retailPrice))}</div>
+        <button class="btn" type="button" data-detail-add>Add to cart +</button>
+        <p class="status" data-detail-status role="status" aria-live="polite"></p>
+      </div>` : "";
     const specs = [...specGroups(p.specs)].map(([g, rows]) => `<div class="spec-group">${g ? `<h4>${esc(g)}</h4>` : ""}${specTable(rows)}</div>`).join("");
     const subject = encodeURIComponent(p.name);
     return `<div class="page-shell product-page" style="--accent:${colourOf(p.colour)}">
       <nav class="crumbs" aria-label="Breadcrumb"><a href="/products">Products</a><span>/</span><a href="/products?category=${esc(slug(p.category))}">${esc(p.category)}</a></nav>
-      <div class="container product-hero"><div class="gallery"><div class="gallery-main">${main}</div>${thumbs}</div>
+      <div class="container product-hero"><div class="gallery"><div class="gallery-main">${sideMockups}${main}</div>${thumbs}</div>
         <div class="product-summary">${badge ? `<span class="concept-label">${esc(badge)}</span>` : ""}
           <h1 data-vkey="product-name">${esc(p.name)}</h1>${p.model ? `<div class="model">${esc(p.model)}</div>` : ""}
-          ${p.summary ? `<p class="lead" data-vkey="product-summary">${esc(p.summary)}</p>` : ""}${priceHtml(p)}
-          <div class="hero-actions"><a class="btn" href="/contact?subject=${subject}">Enquire about this ${isVehicle(p.category) ? "vehicle" : "product"}</a></div></div></div>
+          ${p.summary ? `<p class="lead" data-vkey="product-summary">${esc(p.summary)}</p>` : ""}${firstVariant ? "" : priceHtml(p)}
+          ${firstVariant ? buyControls : `<div class="hero-actions"><a class="btn" href="/contact?subject=${subject}">Enquire about this ${isVehicle(p.category) ? "vehicle" : "product"}</a></div>`}</div></div>
       <div class="container product-body">
         ${p.description ? `<section class="pblock"><h2>Overview</h2><div class="prose" data-vkey="product-description">${para(p.description)}</div></section>` : ""}
         ${(p.components || []).length ? `<section class="pblock"><h2>Components</h2><ul class="component-list">${p.components.map(c => `<li><b>${esc(c.name)}</b>${c.optional ? `<span class="chip">Optional</span>` : ""}${c.description ? `<p>${esc(c.description)}</p>` : ""}</li>`).join("")}</ul></section>` : ""}
@@ -67,10 +89,24 @@
   const renderPage = (page, products) => `<div class="page-shell custom-page layout-${esc(page.layout || "standard")}"><div class="custom-inner">${(page.blocks || []).map((b, i) => renderBlock(b, products, `block-${i}`)).join("") || `<div class="empty">This page has no content yet.</div>`}</div></div>`;
 
   function wireGallery(root) {
-    root.querySelectorAll("[data-thumb]").forEach(b => b.addEventListener("click", () => {
-      const m = root.querySelector("#galleryMain"); if (m) m.src = b.dataset.thumb;
-      root.querySelectorAll("[data-thumb]").forEach(x => x.classList.toggle("on", x === b));
-    }));
+    const thumbs = [...root.querySelectorAll("[data-thumb]")];
+    const main = root.querySelector("#galleryMain");
+    const sideButtons = [...root.querySelectorAll("[data-gallery-step]")];
+    if (!main || !thumbs.length) return;
+    const images = thumbs.map(b => b.dataset.thumb);
+    let current = Math.max(0, thumbs.findIndex(b => b.classList.contains("on")));
+    const show = next => {
+      current = (next + images.length) % images.length;
+      main.src = images[current];
+      thumbs.forEach((b,i) => b.classList.toggle("on", i === current));
+      const prev = root.querySelector(".gallery-side-prev img");
+      const after = root.querySelector(".gallery-side-next img");
+      if (prev) prev.src = images[(current - 1 + images.length) % images.length];
+      if (after) after.src = images[(current + 1) % images.length];
+      thumbs[current].scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+    };
+    thumbs.forEach((b,i) => b.addEventListener("click", () => show(i)));
+    sideButtons.forEach(b => b.addEventListener("click", () => show(current + Number(b.dataset.galleryStep))));
   }
   g.DarZ = { esc, money, slug, safeHref, safeImg, isVehicle, vehicleArt, productArt, productCard, productGrid, renderProduct, renderPage, wireGallery, priceShort };
 })(window);

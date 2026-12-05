@@ -40,7 +40,7 @@ app.disable("x-powered-by");
 app.use(helmet({
   contentSecurityPolicy: { directives: {
     defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
-    fontSrc: ["'self'", "https://fonts.gstatic.com"], imgSrc: ["'self'", "data:"], connectSrc: ["'self'"],
+    fontSrc: ["'self'", "https://fonts.gstatic.com"], imgSrc: ["'self'", "data:", "https://files.cdn.printful.com"], connectSrc: ["'self'"],
     frameSrc: ["'self'"], frameAncestors: ["'self'"], objectSrc: ["'none'"], baseUri: ["'self'"], formAction: ["'self'"],
     upgradeInsecureRequests: PROD ? [] : null
   } }
@@ -48,6 +48,7 @@ app.use(helmet({
 // Stripe needs the untouched request bytes to verify its webhook signature.
 app.post("/webhooks/stripe", express.raw({ type: "application/json" }), checkout.handleStripeWebhook);
 app.use(express.json({ limit: "256kb" }));
+app.post("/webhooks/printful/:secret", checkout.handlePrintfulWebhook);
 app.use(session({
   name: "DarZ.sid", secret, resave: false, saveUninitialized: false,
   store: new SQLiteStore({ db: "sessions.sqlite", dir: DATA_DIR }),

@@ -135,9 +135,17 @@
 .crumbs{max-width:var(--max);margin:0 auto 22px;display:flex;gap:10px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#6f7a86}.crumbs a{text-decoration:none;font-weight:700}
 .product-page{padding-top:40px}
 .product-hero{display:grid;grid-template-columns:1.15fr 1fr;gap:50px;align-items:start}
-.gallery-main{background:linear-gradient(145deg,#e6e9ed,#bcc4cc);aspect-ratio:4/3;display:grid;place-items:center;overflow:hidden;border-bottom:4px solid var(--accent)}
-.gallery-main img{width:100%;height:100%;object-fit:cover}.gallery-main svg{width:92%}
-.gallery-thumbs{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.gallery{width:100%;min-width:0}
+.gallery-main{position:relative;width:100%;height:clamp(340px,42vw,500px);max-height:500px;margin:0 auto;display:flex;align-items:center;justify-content:center;overflow:hidden;background:linear-gradient(145deg,#f1f2f3,#e3e6e9);border-bottom:4px solid var(--accent)}
+.gallery-main #galleryMain{position:relative;z-index:2;display:block;width:64%;height:88%;object-fit:contain;padding:10px;box-sizing:border-box;filter:drop-shadow(0 14px 18px #1113)}
+.gallery-side{position:absolute;top:50%;z-index:1;width:27%;height:72%;padding:0;border:0;background:transparent;transform:translateY(-50%);cursor:pointer;opacity:.34;transition:opacity .2s,transform .2s}
+.gallery-side:hover{opacity:.62}
+.gallery-side img{width:100%;height:100%;object-fit:contain;filter:blur(.35px)}
+.gallery-side-prev{left:1%}.gallery-side-next{right:1%}
+.gallery-side-prev:hover{transform:translateY(-50%) translateX(-3px)}.gallery-side-next:hover{transform:translateY(-50%) translateX(3px)}
+.gallery-main:not(:has(.gallery-side)) #galleryMain{width:100%;height:100%}
+.gallery-main svg{width:75%;max-height:100%}
+.gallery-thumbs{display:flex;gap:8px;margin-top:10px;overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;padding:2px 2px 10px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}.gallery-thumbs .thumb{flex:0 0 84px;scroll-snap-align:start}
 .thumb{width:84px;height:62px;padding:0;border:2px solid transparent;background:#dde1e5;cursor:pointer}.thumb.on{border-color:var(--ink)}.thumb img{width:100%;height:100%;object-fit:cover;display:block}
 .product-summary h1{font-size:clamp(42px,5vw,76px);margin-bottom:6px}
 .model{font:600 18px "Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#5d6873;margin-bottom:14px}
@@ -195,6 +203,11 @@
 .wear-bag-item img{width:110px;height:110px;object-fit:cover;background:#e6e8eb}
 .wear-bag-item h3{font-size:24px}
 .wear-bag-item p{font-size:13px;color:#68717b;margin:5px 0}
+.wear-quantity{display:flex;align-items:center;gap:10px;margin:9px 0}
+.wear-quantity button{width:32px;height:32px;border:1px solid #cbd0d5;background:#f4f5f6;color:#111713;font-size:19px;line-height:1;cursor:pointer}
+.wear-quantity button:disabled{opacity:.35;cursor:not-allowed}
+.wear-quantity output{min-width:18px;text-align:center;font-weight:800;font-variant-numeric:tabular-nums}
+.wear-quantity-limit{font-size:10px;color:#68717b;letter-spacing:.04em}
 .wear-remove{border:0;background:none;text-decoration:underline;padding:5px 0;cursor:pointer;font-size:12px}
 .wear-checkout{background:#fff;border:1px solid #dfe2e6;padding:24px}
 .wear-checkout h2{font-size:30px;margin-bottom:20px}
@@ -1082,3 +1095,17 @@ input:focus,select:focus,textarea:focus{border-color:#075da5;box-shadow:0 0 0 2p
 /* Keep the account action visible on the light site header. */
 .site-header .nav-actions .btn-dark{background:#101f35;color:#fff;border-color:#101f35;box-shadow:none}
 .site-header .nav-actions .btn-dark:hover{background:#203955;border-color:#203955;color:#fff}
+
+/* Header cart button */
+.cart-count{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;margin-left:3px;border-radius:50%;background:#111713;color:#fff;font-size:10px;line-height:1}
+@media(max-width:700px){.nav-actions .cart-count{min-width:15px;height:15px;font-size:9px;margin-left:2px}}
+
+
+/* My DarZ customer order history */
+.customer-orders { margin: 26px 0; padding-top: 22px; border-top: 1px solid var(--line, #d9ddd8); }
+.customer-orders > h3 { margin: 0 0 6px; }
+.customer-order { padding: 16px 0; border-top: 1px solid var(--line, #d9ddd8); }
+.customer-order > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.customer-order > div span { color: var(--muted, #68716b); font-size: .9em; }
+.customer-order p { margin: 8px 0; font-weight: 600; }
+.customer-order ul { margin: 8px 0 12px; padding-left: 20px; }

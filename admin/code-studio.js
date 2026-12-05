@@ -10,10 +10,12 @@
   async function loadFiles() {
     const data = await apiCall("/api/owner/code/files");
     files = data.files || [];
-    drawFiles();
+    // The owner panel can navigate away while this request is in flight.
+    if (main?.querySelector("#csFiles")) drawFiles();
   }
   function drawFiles() {
-    const box = main.querySelector("#csFiles");
+    const box = main?.querySelector("#csFiles");
+    if (!box) return;
     const filtered = files.filter(f => !query || f.path.toLowerCase().includes(query.toLowerCase()));
     box.innerHTML = filtered.length ? filtered.map(f => `<button class="cs-file ${f.path===activePath?"active":""}" data-path="${esc(f.path)}"><span>${esc(f.path)}</span><small>${(f.size/1024).toFixed(1)} KB</small></button>`).join("") : '<p class="hint">No matching files.</p>';
     box.querySelectorAll("[data-path]").forEach(b => b.onclick = () => openFile(b.dataset.path));
@@ -22,6 +24,7 @@
     if (dirty() && !confirm("You have unsaved code changes. Discard them and open another file?")) return;
     try {
       const data = await apiCall("/api/owner/code/file?path=" + encodeURIComponent(path));
+      if (!main?.querySelector("#csEditor")) return;
       activePath = data.path; original = data.content; currentHash = data.hash;
       main.querySelector("#csPath").textContent = activePath;
       editor().value = original;
@@ -32,7 +35,8 @@
     } catch (e) { status(e.message); }
   }
   function renderSearch(matches, limited) {
-    const box = main.querySelector("#csResults");
+    const box = main?.querySelector("#csResults");
+    if (!box) return;
     box.innerHTML = matches.length ? matches.map(m => `<button class="cs-result" data-path="${esc(m.path)}"><b>${esc(m.path)} : ${m.line}</b><span>${esc(m.text)}</span></button>`).join("") : '<p class="hint">No matches found.</p>';
     if (limited) box.insertAdjacentHTML("beforeend",'<p class="hint">Showing the first 250 matches.</p>');
     box.querySelectorAll("[data-path]").forEach(b => b.onclick = () => openFile(b.dataset.path));
@@ -43,16 +47,19 @@
     status("Searching website code…");
     try {
       const data = await apiCall("/api/owner/code/search?q=" + encodeURIComponent(q));
+      if (!main?.querySelector("#csResults")) return;
       renderSearch(data.matches || [], data.limited);
       status((data.matches || []).length + " matching lines");
     } catch (e) { status(e.message); }
   }
   async function showHistory() {
     if (!activePath) return;
-    const box = main.querySelector("#csHistoryList");
+    const box = main?.querySelector("#csHistoryList");
+    if (!box) return;
     box.innerHTML = '<p class="hint">Loading backups…</p>';
     try {
       const data = await apiCall("/api/owner/code/history?path=" + encodeURIComponent(activePath));
+      if (!main?.querySelector("#csHistoryList")) return;
       box.innerHTML = data.history.length ? '<h3>Previous versions</h3>' + data.history.map(h => `<div class="cs-history"><div><b>${new Date(h.createdAt).toLocaleString("en-AU")}</b><small>${(h.size/1024).toFixed(1)} KB</small></div><button class="btn sm" data-restore="${esc(h.id)}">Restore</button></div>`).join("") : '<p class="hint">No backups yet. A backup is created automatically every time you save.</p>';
       box.querySelectorAll("[data-restore]").forEach(b => b.onclick = async () => {
         if (!confirm("Restore this backup? Your current code will also be backed up first.")) return;

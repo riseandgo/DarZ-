@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DarZ · Private checkout test</title>
+  <style>
+    :root{color-scheme:dark;font-family:Arial,sans-serif;background:#101418;color:#f4f5f6}
+    *{box-sizing:border-box}body{margin:0;padding:28px 16px;background:#101418}
+    main{max-width:760px;margin:auto}a{color:#e4b84f}h1{margin:0 0 8px;font-size:30px}
+    p{color:#b9c0c7;line-height:1.5}.notice{padding:14px 16px;border:1px solid #66552c;background:#292416;border-radius:10px;margin:20px 0}
+    form,.rates{background:#1a2026;border:1px solid #303942;border-radius:12px;padding:20px;margin-top:18px}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    label{display:block;font-size:13px;color:#c8cdd2;margin-bottom:6px}
+    input,select{width:100%;padding:12px;border:1px solid #46515c;border-radius:7px;background:#101418;color:#fff;font:inherit}
+    .field{margin-bottom:14px}button{padding:12px 18px;border:0;border-radius:7px;background:#e4b84f;color:#171717;font-weight:700;cursor:pointer}
+    button:disabled{opacity:.5;cursor:wait}.rate{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #39434c}
+    .rate:last-child{border:0}.muted{font-size:13px;color:#9ba5ae}.status{min-height:24px;color:#e4b84f}
+    @media(max-width:560px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<main>
+  <p><a href="/admin">← Back to DarZ Owner Panel</a></p>
+  <h1>Private checkout test</h1>
+  <p>This owner-only page lets you test a draft DarZ Wear product without publishing it. A successful test payment creates a Printful order in draft status; it does not submit it for fulfilment.</p>
+  <div class="notice"><strong>Test mode only.</strong> Stripe must be using your <code>sk_test_</code> key. Do not enter real card details. Use Stripe's test card <strong>4242 4242 4242 4242</strong>, any future expiry date and any 3-digit CVC.</div>
+  <form id="test-form">
+    <h2>Product and delivery</h2>
+    <div class="field"><label for="product">Private DarZ product</label><select id="product" required><option value="">Loading products…</option></select></div>
+    <div class="grid">
+      <div class="field"><label for="variant">Size / colour</label><select id="variant" required></select></div>
+      <div class="field"><label for="quantity">Quantity</label><input id="quantity" type="number" min="1" max="10" value="1" required></div>
+    </div>
+    <div class="grid">
+      <div class="field"><label for="name">Recipient name</label><input id="name" required maxlength="100"></div>
+      <div class="field"><label for="email">Email</label><input id="email" type="email" required maxlength="254"></div>
+    </div>
+    <div class="field"><label for="address1">Street address</label><input id="address1" required maxlength="200"></div>
+    <div class="field"><label for="address2">Apartment / unit (optional)</label><input id="address2" maxlength="200"></div>
+    <div class="grid">
+      <div class="field"><label for="city">Suburb / city</label><input id="city" required maxlength="100"></div>
+      <div class="field"><label for="state">State</label><select id="state" required><option value="">Choose…</option><option>QLD</option><option>NSW</option><option>VIC</option><option>SA</option><option>WA</option><option>TAS</option><option>NT</option><option>ACT</option></select></div>
+    </div>
+    <div class="field"><label for="postcode">Postcode</label><input id="postcode" inputmode="numeric" pattern="[0-9]{4}" required maxlength="4"></div>
+    <button id="quote-button" type="submit">Calculate shipping</button>
+  </form>
+  <section id="rates" class="rates" hidden><h2>Choose shipping</h2><div id="rate-list"></div></section>
+  <p id="status" class="status" role="status"></p>
+</main>
+<script src="/js/api.js"></script>
+<script src="/admin/checkout-test.js" defer></script>
+</body>
+</html>

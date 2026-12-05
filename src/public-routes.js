@@ -6,21 +6,46 @@ const rateLimit = require("express-rate-limit");
 const C = require("./content");
 
 const router = express.Router();
+
+ // DarZ Wear retail prices are fixed by size and already include customer delivery.
+function darzWearRetailPrice(size, fallback) {
+  const raw = String(size || "").trim().toUpperCase();
+  const match = raw.match(/^(3XL|XXXL|2XL|XXL|XL|LARGE|L|MEDIUM|M|SMALL|S)(?:\b|$)/);
+  const token = match?.[1] || raw.replace(/[^A-Z0-9]/g, "");
+  const prices = {
+    S: 39.89, SMALL: 39.89, M: 39.89, MEDIUM: 39.89,
+    L: 39.89, LARGE: 39.89, XL: 39.89,
+    "2XL": 42.89, XXL: 42.89, "3XL": 45.89, XXXL: 45.89
+  };
+  if (Object.prototype.hasOwnProperty.call(prices, token)) return prices[token];
+  return fallback;
+}
 const publicProduct = row => {
   const product = C.productFromRow(row);
   const link = db.prepare("SELECT variants_json FROM printful_product_links WHERE local_product_id=?").get(row.id);
   if (!link) return product;
   let raw = [];
   try { raw = JSON.parse(link.variants_json || "[]"); } catch { raw = []; }
-  // Only expose the identifiers and option labels needed by the public product selector.
+  // Expose only the option data needed by the public selector and its displayed prices.
   product.printfulVariants = raw.filter(v => v && v.id != null).map(v => ({
     syncVariantId: Number(v.id),
     catalogVariantId: Number(v.variant_id || 0) || null,
     size: String(v.size || "").slice(0, 40),
     colour: String(v.color || v.color_name || "").slice(0, 60),
     name: String(v.name || "").slice(0, 120),
+    image: /^https:\/\/files\.cdn\.printful\.com\//i.test(String(v.product?.image || "")) ? String(v.product.image).slice(0, 1000) : "",
+    retailPrice: darzWearRetailPrice(v.size, v.retail_price == null ? null : Number(v.retail_price)),
+    currency: String(v.currency || "AUD").toUpperCase(),
     synced: v.synced !== false
   })).filter(v => Number.isSafeInteger(v.syncVariantId) && v.syncVariantId > 0);
+  const pricedVariants = product.printfulVariants.filter(v =>
+    v.synced && v.catalogVariantId && v.currency === "AUD" &&
+    Number.isFinite(v.retailPrice) && v.retailPrice >= 0
+  );
+  if (pricedVariants.length) {
+    product.priceAud = Math.min(...pricedVariants.map(v => v.retailPrice));
+    product.priceMode = "price";
+  }
   return product;
 };
 const pubProducts = () => db.prepare("SELECT * FROM products WHERE status='published' ORDER BY published_at DESC, id DESC").all().map(publicProduct);

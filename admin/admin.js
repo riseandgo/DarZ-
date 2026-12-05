@@ -66,7 +66,7 @@
   }
 
   // ----- navigation -----
-  const SECTIONS = [["overview", "Overview"], ["studio", "Design Studio"], ["products", "Product Manager"], ["pages", "Page Manager"], ["media", "Media Library"], ["customers", "Customer Accounts"], ["enquiries", "Customer Enquiries"], ["settings", "Website Settings"], ["printful", "Printful"], ["code", "Code Studio"]];
+  const SECTIONS = [["overview", "Overview"], ["studio", "Design Studio"], ["products", "Product Manager"], ["pages", "Page Manager"], ["media", "Media Library"], ["customers", "Customer Accounts"], ["enquiries", "Customer Enquiries"], ["orders", "Orders"], ["settings", "Website Settings"], ["printful", "Printful"], ["code", "Code Studio"]];
   let dirtyFn = null, currentHash = "", newEnq = 0;
   const go = h => { location.hash = h; };
   function drawNav(active) {
@@ -90,6 +90,7 @@
       else if (sec === "media") await mediaLibrary();
       else if (sec === "customers") await customers();
       else if (sec === "enquiries") await enquiries();
+      else if (sec === "orders") await ordersPage();
       else if (sec === "settings") await settingsPage();
       else if (sec === "printful") await printfulPage();
       else if (sec === "code") { dirtyFn = DarZCodeStudio.isDirty; await DarZCodeStudio.render(main); }
@@ -454,6 +455,29 @@
     $("#sSave").onclick = async () => { try { const r = await call(`${OWN}/settings`, { method: "PUT", body: s }); snap = JSON.stringify(s); toast(r.message); } catch (e) { fail(e); } };
   }
 
+  // ---------- Orders ----------
+  async function ordersPage() {
+    const draw = async () => {
+      const { orders } = await call(`${OWN}/checkout/orders`);
+      main.innerHTML = head("Orders", "Payment and Printful fulfilment status. Failed Printful handoffs can be safely retried here.") +
+        (orders.length ? `<div class="tablewrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Total</th><th>Status</th><th>Printful</th><th>Placed</th><th></th></tr></thead><tbody>${orders.map(o => {
+          const failed = o.status === "fulfilment_error";
+          const statusClass = o.status === "printful_draft" ? "pub" : failed ? "new" : "";
+          return `<tr><td><b>${esc(o.id.slice(0, 8).toUpperCase())}</b></td><td>${esc(o.email)}</td><td>${(o.total_cents / 100).toLocaleString("en-AU", { style: "currency", currency: "AUD" })}</td><td><span class="pill ${statusClass}">${esc(o.status.replaceAll("_", " "))}</span>${failed && o.error ? `<br><small>${esc(o.error)}</small>` : ""}</td><td>${o.printful_order_id ? esc(o.printful_order_id) : "—"}</td><td><small>${fmtDate(o.created_at)}</small></td><td>${failed ? `<button class="btn sm primary" data-retry-order="${esc(o.id)}">Retry Printful</button>` : ""}</td></tr>`;
+        }).join("")}</tbody></table></div>` : `<div class="empty">No orders yet. Paid customer orders will appear here.</div>`);
+      main.querySelectorAll("[data-retry-order]").forEach(button => button.onclick = async () => {
+        if (!await confirmBox({ title: "Retry Printful handoff?", body: "DarZ will check Printful for this order first, then create or recover its draft. This will not charge the customer again.", ok: "Retry", danger: false })) return;
+        button.disabled = true; button.textContent = "Retrying…";
+        try {
+          const result = await call(`${OWN}/checkout/orders/${encodeURIComponent(button.dataset.retryOrder)}/retry`, { method: "POST", body: {} });
+          toast("Printful order recovered. ID: " + result.printfulOrderId);
+          await draw();
+        } catch (e) { fail(e); button.disabled = false; button.textContent = "Retry Printful"; }
+      });
+    };
+    await draw();
+  }
+
   // ---------- Printful ----------
   async function printfulPage() {
     main.innerHTML = head("Printful", "Connect DarZ Wear to your Printful store and check the exact blank products before syncing artwork.") +
@@ -475,7 +499,7 @@
       syncedEl.innerHTML = '<p class="hint">Loading products from Printful…</p>';
       try {
         const { products } = await call(`${OWN}/printful/synced`);
-        syncedEl.innerHTML = products.length ? `<div class="tablewrap"><table><thead><tr><th>Product</th><th>Variants</th><th>Status</th><th></th></tr></thead><tbody>${products.map(p => `<tr><td><div class="row" style="gap:10px;align-items:center">${p.thumbnail ? `<img src="${esc(p.thumbnail)}" alt="" style="width:54px;height:54px;object-fit:contain;border-radius:6px">` : ""}<b>${esc(p.name)}</b></div></td><td>${p.synced}/${p.variants}</td><td>${p.importedProductId ? '<span class="pill pub">Imported</span>' : '<span class="pill">Ready to import</span>'}</td><td>${p.importedProductId ? `<a class="btn sm" href="#studio/${p.importedProductId}">Open draft</a> <button class="btn sm" data-pf-refresh="${p.id}">Refresh from Printful</button>` : `<button class="btn sm primary" data-pf-import="${p.id}">Import as draft</button>`}</td></tr>`).join("")}</tbody></table></div>` : '<div class="empty">No synced products found yet. Publish a product from Printful, then refresh this list.</div>';
+        syncedEl.innerHTML = products.length ? `<div class="tablewrap"><table><thead><tr><th>Product</th><th>Variants</th><th>Status</th><th></th></tr></thead><tbody>${products.map(p => `<tr><td><div class="row" style="gap:10px;align-items:center">${p.thumbnail ? `<img src="${esc(p.thumbnail)}" alt="" style="width:54px;height:54px;object-fit:contain;border-radius:6px">` : ""}<b>${esc(p.name)}</b></div></td><td>${p.synced}/${p.variants}</td><td>${p.importedProductId ? '<span class="pill pub">Imported</span>' : '<span class="pill">Ready to import</span>'}</td><td>${p.importedProductId ? `<a class="btn sm" href="#studio/${p.importedProductId}">Open draft</a> <button class="btn sm primary" data-pf-mockups="${p.id}">Generate mockups</button> <button class="btn sm" data-pf-refresh="${p.id}">Refresh from Printful</button>` : `<button class="btn sm primary" data-pf-import="${p.id}">Import as draft</button>`}</td></tr>`).join("")}</tbody></table></div>` : '<div class="empty">No synced products found yet. Publish a product from Printful, then refresh this list.</div>';
         syncedEl.querySelectorAll("[data-pf-refresh]").forEach(button => button.onclick = async () => {
           button.disabled = true; button.textContent = "Refreshing…";
           try {
@@ -490,6 +514,14 @@
             const result = await call(`${OWN}/printful/import/${encodeURIComponent(button.dataset.pfImport)}`, { method: "POST", body: {} });
             toast(result.message); await loadSynced();
           } catch (e) { button.disabled = false; button.textContent = "Import as draft"; fail(e); }
+        });
+        syncedEl.querySelectorAll("[data-pf-mockups]").forEach(button => button.onclick = async () => {
+          button.disabled = true; button.textContent = "Generating…";
+          try {
+            const result = await call(`${OWN}/printful/mockups/${encodeURIComponent(button.dataset.pfMockups)}`, { method: "POST", body: {} });
+            toast(result.message);
+            await loadSynced();
+          } catch (e) { button.disabled = false; button.textContent = "Generate mockups"; fail(e); }
         });
       } catch (e) { syncedEl.innerHTML = `<div class="notice warn">${esc(e.message)}</div>`; }
     };

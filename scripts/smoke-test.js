@@ -8,7 +8,7 @@ const path = require("node:path");
 const PORT = 3900 + Math.floor(Math.random() * 90);
 const BASE = `http://127.0.0.1:${PORT}`;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "darz-test-"));
-const env = { ...process.env, PORT: String(PORT), DB_PATH: path.join(TMP, "test.sqlite"), NODE_ENV: "development", OWNER_EMAIL: "", OWNER_PASSWORD: "" };
+const env = { ...process.env, PORT: String(PORT), DB_PATH: path.join(TMP, "test.sqlite"), NODE_ENV: "development", OWNER_EMAIL: "", OWNER_PASSWORD: "", PRINTFUL_WEBHOOK_SECRET: "test-printful-webhook-secret-0123456789", PRINTFUL_STORE_ID: "19178167" };
 let proc, passed = 0, failed = 0;
 
 const start = () => new Promise((res, rej) => {
@@ -54,8 +54,11 @@ const section = t => console.log("\n" + t);
   r = await anon.get("/"); check("home page served", r.status === 200 && r.text.includes("DarZ"));
   r = await anon.get("/products/some-slug"); check("clean product URLs fall back to the site shell", r.status === 200 && r.text.includes('id="app"'));
   r = await anon.get("/api/nope"); check("unknown API route returns JSON 404", r.status === 404 && r.json?.error);
+  r = await anon.get("/api/customer/orders"); check("customer order history requires sign-in", r.status === 401);
   r = await anon.req("POST", "/api/auth/login", { email: "a@b.co", password: "x" }, { noCsrf: true }); check("state-changing request without CSRF token is refused", r.status === 403);
-  check("security headers present (CSP, nosniff)", !!(await anon.get("/")).headers.get("content-security-policy") && (await anon.get("/")).headers.get("x-content-type-options") === "nosniff");
+  const securityHeaders = (await anon.get("/")).headers;
+  check("security headers present (CSP, nosniff)", !!securityHeaders.get("content-security-policy") && securityHeaders.get("x-content-type-options") === "nosniff");
+  check("CSP permits only DarZ and Printful image hosts", /img-src[^;]*https:\/\/files\.cdn\.printful\.com/.test(securityHeaders.get("content-security-policy") || ""));
 
   section("1. Customer accounts");
   r = await cust.post("/api/auth/register", { name: "Cara Customer", email: "cara@example.com", password: "short" });
@@ -68,6 +71,22 @@ const section = t => console.log("\n" + t);
   r = await cust.post("/api/auth/register", { name: "Cara Customer", email: "cara@example.com", password: PW, role: "owner" });
   check("customer registration works", r.status === 200 && r.json.user?.email === "cara@example.com", r.text);
   check("registering with role:'owner' still creates a customer", r.json.user?.role === "customer");
+  r = await cust.get("/api/customer/orders"); check("signed-in customer can open an empty order history", r.status === 200 && Array.isArray(r.json?.orders) && r.json.orders.length === 0);
+  const orderDb = require("better-sqlite3")(env.DB_PATH);
+  const fixtureOrderId = "12345678-1234-4234-8234-123456789abc";
+  orderDb.prepare("INSERT INTO orders (id,status,customer_name,email,shipping_json,items_json,subtotal_cents,shipping_cents,total_cents,shipping_method,printful_order_id) VALUES (? ,'printful_draft','Cara Customer','cara@example.com','{}','[]',3989,0,3989,'STANDARD','987654321')").run(fixtureOrderId);
+  orderDb.close();
+  const shipmentEvent = { type: "package_shipped", created: 1700000000, store: 19178167, data: {
+    shipment: { id: 765, carrier: "AUSTRALIA_POST", service: "Parcel Post", tracking_number: "ABC123456", tracking_url: "https://auspost.com.au/mypost/track/#/details/ABC123456", shipped_at: 1700000000 },
+    order: { id: 987654321, external_id: fixtureOrderId.replace(/-/g, ""), store: 19178167 }
+  }};
+  r = await anon.post("/webhooks/printful/wrong-secret", shipmentEvent);
+  check("Printful webhook rejects an incorrect secret", r.status === 404);
+  r = await anon.post("/webhooks/printful/" + env.PRINTFUL_WEBHOOK_SECRET, shipmentEvent);
+  check("Printful shipment webhook accepts a matching store and order", r.status === 200 && r.json.received === true, r.text);
+  r = await cust.get("/api/customer/orders");
+  const shippedOrder = r.json?.orders?.find(order => order.reference === "56789ABC");
+  check("customer order history now includes shipped status and tracking link", shippedOrder?.status === "shipped" && shippedOrder.shipments?.[0]?.trackingNumber === "ABC123456" && shippedOrder.shipments?.[0]?.trackingUrl.startsWith("https://auspost.com.au/"));
   await cust.getCsrf();
   r = await cust.get("/api/auth/me"); check("session persists after registration", r.json.user?.email === "cara@example.com");
   r = await cust.post("/api/auth/logout"); check("sign-out works", r.status === 200);
@@ -93,7 +112,7 @@ const section = t => console.log("\n" + t);
   // customer restrictions
   await cust.getCsrf(); await cust.post("/api/auth/login", { email: "cara@example.com", password: PW }); await cust.getCsrf();
   r = await cust.get("/api/auth/me"); check("customer is signed in for the access tests", r.json.user?.role === "customer");
-  const adminEndpoints = [["GET", "/api/owner/summary"], ["GET", "/api/owner/products"], ["GET", "/api/owner/users"], ["GET", "/api/owner/enquiries"], ["GET", "/api/owner/media"], ["GET", "/api/owner/settings"], ["POST", "/api/owner/products", { name: "Hack" }], ["POST", "/api/owner/pages", { title: "Hack" }], ["PUT", "/api/owner/products/1", { name: "Hack" }], ["DELETE", "/api/owner/products/1"], ["DELETE", "/api/owner/users/1"], ["PUT", "/api/owner/settings", { slogan: "hacked" }]];
+  const adminEndpoints = [["GET", "/api/owner/summary"], ["GET", "/api/owner/products"], ["GET", "/api/owner/users"], ["GET", "/api/owner/enquiries"], ["GET", "/api/owner/media"], ["GET", "/api/owner/settings"], ["GET", "/api/owner/checkout/orders"], ["POST", "/api/owner/checkout/orders/not-a-real-order/retry", {}], ["POST", "/api/owner/products", { name: "Hack" }], ["POST", "/api/owner/pages", { title: "Hack" }], ["PUT", "/api/owner/products/1", { name: "Hack" }], ["DELETE", "/api/owner/products/1"], ["DELETE", "/api/owner/users/1"], ["PUT", "/api/owner/settings", { slogan: "hacked" }]];
   let allBlocked = true, detail = "";
   for (const [m, u, b] of adminEndpoints) { const x = await cust.req(m, u, b); if (x.status !== 403) { allBlocked = false; detail += `${m} ${u}=${x.status} `; } }
   check("customer is blocked (403) from every owner API endpoint", allBlocked, detail);

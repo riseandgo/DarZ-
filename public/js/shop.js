@@ -15,22 +15,46 @@
     localStorage.setItem(KEY, JSON.stringify(items));
   }
 
-  function add(product, size, colour, syncVariantId = null) {
+  function add(product, size, colour, syncVariantId = null, unitPrice = product.priceAud) {
     const items = bag();
     const found = items.find(x => x.slug === product.slug && x.size === size && x.colour === colour && x.syncVariantId === syncVariantId);
-    if (found) found.quantity += 1;
-    else items.push({
+    if (found) {
+      found.quantity = Math.min(10, Math.max(1, Number(found.quantity) || 1));
+      if (found.quantity >= 10) return false;
+      found.quantity += 1;
+    } else items.push({
       slug: product.slug,
       name: product.name,
-      price: Number(product.priceAud),
+      price: Number(unitPrice),
       image: DarZ.safeImg((product.images || [])[0]),
       size, colour, syncVariantId, quantity: 1
     });
     save(items);
+    return true;
   }
 
   function total(items) {
     return items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  }
+
+  async function refreshCartPrices() {
+    const items = bag();
+    if (!items.length) return;
+    const { products } = await api("/api/products?category=darz-wear");
+    let changed = false;
+    for (const item of items) {
+      const product = products.find(p => p.slug === item.slug);
+      const variant = (product?.printfulVariants || []).find(v =>
+        String(v.syncVariantId) === String(item.syncVariantId)
+      );
+      if (variant && variant.synced && variant.catalogVariantId &&
+          variant.currency === "AUD" && Number.isFinite(variant.retailPrice) &&
+          variant.retailPrice >= 0 && item.price !== variant.retailPrice) {
+        item.price = variant.retailPrice;
+        changed = true;
+      }
+    }
+    if (changed) save(items);
   }
 
   function bagCount() {
@@ -39,9 +63,17 @@
 
   function productCard(p) {
     const price = Number(p.priceAud);
-    const purchasable = p.priceMode !== "coming_soon" &&
-      p.priceMode !== "poa" && p.priceAud != null &&
-      Number.isFinite(price) && price >= 0;
+    const pricedVariants = (p.printfulVariants || []).filter(v =>
+      v.synced && v.catalogVariantId && v.currency === "AUD" &&
+      Number.isFinite(v.retailPrice) && v.retailPrice >= 0
+    );
+    const printfulPriced = pricedVariants.length > 0;
+    const startingPrice = printfulPriced
+      ? Math.min(...pricedVariants.map(v => v.retailPrice)) : price;
+    const purchasable = printfulPriced || (
+      p.priceMode !== "coming_soon" && p.priceMode !== "poa" &&
+      p.priceAud != null && Number.isFinite(price) && price >= 0
+    );
     const img = DarZ.safeImg((p.images || [])[0]);
     return `
       <article class="wear-card">
@@ -52,14 +84,15 @@
           <span class="wear-kicker">DARZ WEAR · FIRST TRACKS</span>
           <h2>${esc(p.name)}</h2>
           <p>${esc(p.summary || p.description || "A DarZ Wear design.")}</p>
-          <div class="wear-price">${purchasable ? money(price) : esc(DarZ.priceShort(p) || "Price to be announced")}</div>
+          <div class="wear-price">${purchasable ? (printfulPriced ? `From ${money(startingPrice)}` : money(price)) : esc(DarZ.priceShort(p) || "Price to be announced")}</div>
           ${purchasable ? `
             ${Array.isArray(p.printfulVariants) && p.printfulVariants.length ? `
               <label>Size & colour
                 <select data-variant="${esc(p.slug)}">
                   ${p.printfulVariants.map(v => {
                     const label = [v.size, v.colour].filter(Boolean).join(" · ") || v.name || `Variant ${v.syncVariantId}`;
-                    return `<option value="${v.syncVariantId}" ${v.synced ? "" : "disabled"}>${esc(label)}</option>`;
+                    const available = v.synced && v.catalogVariantId && v.currency === "AUD" && Number.isFinite(v.retailPrice) && v.retailPrice >= 0;
+                    return `<option value="${v.syncVariantId}" ${available ? "" : "disabled"}>${esc(label)}${available ? ` — ${money(v.retailPrice)}` : ""}</option>`;
                   }).join("")}
                 </select>
               </label>
@@ -75,7 +108,7 @@
                 </select>
               </label>
             `}
-            <button class="btn wear-add" data-add="${esc(p.slug)}">Add to bag +</button>
+            <button class="btn wear-add" data-add="${esc(p.slug)}">Add to cart +</button>
           ` : `<p class="wear-unavailable">Not available to order yet.</p>`}
         </div>
       </article>`;
@@ -95,7 +128,7 @@
       <section class="wear-section" id="wear-products">
         <div class="wear-heading">
           <div><span class="wear-kicker">THE FIRST DROP</span><h2>Wear the journey.</h2></div>
-          <a class="btn btn-ink" href="/wear/bag">Shopping bag (${bagCount()})</a>
+          <a class="btn btn-ink" href="/wear/cart">Cart (${bagCount()})</a>
         </div>
         ${products.length
           ? `<div class="wear-grid">${products.map(productCard).join("")}</div>`
@@ -110,9 +143,9 @@
 
   function bagPage() {
     const items = bag();
-    if (!items.length) return `<section class="wear-section"><span class="wear-kicker">DARZ WEAR</span><h1>Your bag is empty.</h1><p>Looks like you haven't added anything yet.</p><a class="btn" href="/wear">Explore DarZ Wear</a></section>`;
-    return `<section class="wear-section"><span class="wear-kicker">DARZ WEAR</span><h1>Your shopping bag.</h1><div class="wear-bag-layout">
-      <div class="wear-bag-items">${items.map((item, i) => `<article class="wear-bag-item">${item.image ? `<img src="${esc(item.image)}" alt="${esc(item.name)}">` : ""}<div><h3>${esc(item.name)}</h3><p>${esc(item.size)}${item.colour ? " · " + esc(item.colour) : ""}</p><p>Quantity: ${item.quantity}</p><strong>${money(item.price * item.quantity)}</strong><button class="wear-remove" data-remove="${i}">Remove</button></div></article>`).join("")}</div>
+    if (!items.length) return `<section class="wear-section"><span class="wear-kicker">DARZ WEAR</span><h1>Your cart is empty.</h1><p>Looks like you haven't added anything yet.</p><a class="btn" href="/wear">Explore DarZ Wear</a></section>`;
+    return `<section class="wear-section"><span class="wear-kicker">DARZ WEAR</span><h1>Your cart.</h1><div class="wear-bag-layout">
+      <div class="wear-bag-items">${items.map((item, i) => `<article class="wear-bag-item">${item.image ? `<img src="${esc(item.image)}" alt="${esc(item.name)}">` : ""}<div><h3>${esc(item.name)}</h3><p>${esc(item.size)}${item.colour ? " · " + esc(item.colour) : ""}</p><div class="wear-quantity" aria-label="Quantity controls"><button type="button" data-qty-minus="${i}" aria-label="Decrease quantity">−</button><output aria-live="polite">${item.quantity}</output><button type="button" data-qty-plus="${i}" aria-label="Increase quantity" ${item.quantity >= 10 ? "disabled" : ""}>+</button><span class="wear-quantity-limit">Max 10</span></div><strong>${money(item.price * item.quantity)}</strong><button class="wear-remove" data-remove="${i}">Remove</button></div></article>`).join("")}</div>
       <aside class="wear-checkout"><h2>Order summary</h2><div class="wear-total"><span>Subtotal</span><strong>${money(total(items))}</strong></div>
       <p>Delivery is calculated using live Printful shipping rates for Australian addresses.</p>
       <form id="wear-checkout-form">
@@ -128,8 +161,11 @@
       <p class="wear-payment-note">Secure test-mode checkout. DarZ currently ships to Australian addresses only. Payments are processed by Stripe; paid orders are then sent to Printful for fulfilment.</p></aside></div></section>`;
   }
   async function page(path) {
-    if (path === "/wear/bag") return bagPage();
-    if (path === "/wear/order-success") return `<section class="wear-section"><span class="wear-kicker">DARZ WEAR · CHECKOUT</span><h1>Thanks for your order.</h1><p>Stripe has returned you to DarZ. We are confirming the payment securely and, once confirmed, preparing your order with Printful.</p><p>Please do not submit the same order again. Your bag has been kept until payment confirmation.</p><a class="btn" href="/wear">Back to DarZ Wear</a></section>`;
+    if (path === "/wear/bag" || path === "/wear/cart") {
+      try { await refreshCartPrices(); } catch {}
+      return bagPage();
+    }
+    if (path === "/wear/order-success") return `<section class="wear-section"><span class="wear-kicker">DARZ WEAR · CHECKOUT</span><h1>Thanks for your order.</h1><p>Stripe has returned you to DarZ. We are confirming the payment securely and, once confirmed, preparing your order with Printful.</p><p>Please do not submit the same order again. Your cart has been kept until payment confirmation.</p><a class="btn" href="/wear">Back to DarZ Wear</a></section>`;
     return await shopPage();
   }
 
@@ -145,16 +181,42 @@
           if (variantSelect) {
             const variant = (product.printfulVariants || []).find(v => String(v.syncVariantId) === variantSelect.value);
             if (!variant) { button.textContent = "Choose an available option"; return; }
-            add(product, variant.size || variant.name || "Selected option", variant.colour || "", variant.syncVariantId);
+            if (!variant.synced || !variant.catalogVariantId || variant.currency !== "AUD" || !Number.isFinite(variant.retailPrice) || variant.retailPrice < 0) {
+              button.textContent = "Choose an available option";
+              return;
+            }
+            if (!add(product, variant.size || variant.name || "Selected option", variant.colour || "", variant.syncVariantId, variant.retailPrice)) {
+              button.textContent = "Maximum quantity is 10";
+              return;
+            }
           } else {
             const size = document.querySelector(`[data-size="${CSS.escape(slug)}"]`).value;
             const colour = document.querySelector(`[data-colour="${CSS.escape(slug)}"]`).value;
-            add(product, size, colour);
+            if (!add(product, size, colour)) {
+              button.textContent = "Maximum quantity is 10";
+              return;
+            }
           }
-          button.textContent = "Added to bag ✓";
+          button.textContent = "Added to cart ✓";
           const bagLink = document.querySelector(".wear-heading .btn");
-          if (bagLink) bagLink.textContent = `Shopping bag (${bagCount()})`;
+          if (bagLink) bagLink.textContent = `Cart (${bagCount()})`;
+          const headerCart = document.querySelector('.nav-actions a[href="/wear/cart"]');
+          if (headerCart) headerCart.innerHTML = `Cart <span class="cart-count">${bagCount()}</span>`;
         } catch (e) { button.textContent = e.message; }
+      });
+    });
+
+    document.querySelectorAll("[data-qty-minus], [data-qty-plus]").forEach(button => {
+      button.addEventListener("click", () => {
+        const index = Number(button.dataset.qtyMinus ?? button.dataset.qtyPlus);
+        if (!Number.isInteger(index)) return;
+        const items = bag();
+        const item = items[index];
+        if (!item) return;
+        const current = Math.min(10, Math.max(1, Number(item.quantity) || 1));
+        item.quantity = button.hasAttribute("data-qty-plus") ? Math.min(10, current + 1) : Math.max(1, current - 1);
+        save(items);
+        DarZ.go("/wear/cart");
       });
     });
 
@@ -163,7 +225,7 @@
         const items = bag();
         items.splice(Number(button.dataset.remove), 1);
         save(items);
-        DarZ.go("/wear/bag");
+        DarZ.go("/wear/cart");
       });
     });
 
@@ -186,11 +248,16 @@
             items: items.map(x => ({ slug: x.slug, quantity: x.quantity, syncVariantId: x.syncVariantId }))
           }});
           activeQuote = result;
-          status.textContent = "Choose a delivery option:";
-          options.innerHTML = `<div class="wear-shipping-list">${result.rates.map((rate, i) => `<label class="wear-shipping-option"><input type="radio" name="wear-shipping-rate" value="${esc(rate.id)}" ${i === 0 ? "checked" : ""}><span>${esc(rate.name)}</span><strong>${money(rate.cents / 100)}</strong></label>`).join("")}</div><div class="wear-total"><span>Total</span><strong id="wear-grand-total"></strong></div><button class="btn" id="wear-pay-button" type="button">Continue to secure payment ↗</button><p class="status" id="wear-pay-status" role="status" aria-live="polite"></p>`;
+          status.textContent = result.rates.length > 1 ? "Choose a delivery option:" : "Delivery included:";
+          options.innerHTML = `${result.rates.length > 1
+            ? `<div class="wear-shipping-list">${result.rates.map((rate, i) => `<label class="wear-shipping-option"><input type="radio" name="wear-shipping-rate" value="${esc(rate.id)}" ${i === 0 ? "checked" : ""}><span>${esc(rate.name)}</span><strong>Included</strong></label>`).join("")}</div>`
+            : `<p class="wear-shipping-option"><span>${esc(result.rates[0].name)} · Included</span></p>`}
+            <div class="wear-total"><span>Total</span><strong id="wear-grand-total"></strong></div><button class="btn" id="wear-pay-button" type="button">Continue to secure payment ↗</button><p class="status" id="wear-pay-status" role="status" aria-live="polite"></p>`;
           selectedRate = result.rates[0]?.id || null;
           const updateTotal = () => {
-            selectedRate = options.querySelector('input[name="wear-shipping-rate"]:checked')?.value || null;
+            const chosenRate = options.querySelector('input[name="wear-shipping-rate"]:checked');
+            if (chosenRate) selectedRate = chosenRate.value;
+            else if (!selectedRate) selectedRate = result.rates[0]?.id || null;
             const rate = result.rates.find(x => x.id === selectedRate);
             const totalEl = document.querySelector("#wear-grand-total");
             if (totalEl && rate) totalEl.textContent = money((result.subtotalCents + rate.cents) / 100);
@@ -214,5 +281,42 @@
     }
   }
 
-  window.DarZWear = { page, wire };
+  function wireProductDetail(product) {
+    const sizeSelect = document.querySelector("[data-detail-size]");
+    const colourSelect = document.querySelector("[data-detail-colour]");
+    const addButton = document.querySelector("[data-detail-add]");
+    const priceEl = document.querySelector("[data-detail-price]");
+    const status = document.querySelector("[data-detail-status]");
+    if (!sizeSelect || !colourSelect || !addButton) return;
+    const variants = (product.printfulVariants || []).filter(v =>
+      v.synced && v.catalogVariantId && v.currency === "AUD" &&
+      Number.isFinite(v.retailPrice) && v.retailPrice >= 0
+    );
+    const selectedVariant = () => variants.find(v =>
+      v.size === sizeSelect.value && v.colour === colourSelect.value
+    );
+    const update = () => {
+      const variant = selectedVariant();
+      addButton.disabled = !variant;
+      addButton.textContent = variant ? "Add to cart +" : "Unavailable combination";
+      if (priceEl) priceEl.textContent = variant ? money(variant.retailPrice) : "Unavailable";
+    };
+    sizeSelect.addEventListener("change", update);
+    colourSelect.addEventListener("change", update);
+    addButton.addEventListener("click", () => {
+      const variant = selectedVariant();
+      if (!variant) return;
+      if (!add(product, variant.size, variant.colour, variant.syncVariantId, variant.retailPrice)) {
+        if (status) status.textContent = "Maximum quantity of 10 reached for this option.";
+        return;
+      }
+      addButton.textContent = "Added to cart ✓";
+      if (status) status.textContent = `${variant.size} · ${variant.colour} added to your cart.`;
+      const headerCart = document.querySelector('.nav-actions a[href="/wear/cart"]');
+      if (headerCart) headerCart.innerHTML = `Cart <span class="cart-count">${bagCount()}</span>`;
+    });
+    update();
+  }
+
+  window.DarZWear = { page, wire, wireProductDetail, cartCount: bagCount };
 })();
