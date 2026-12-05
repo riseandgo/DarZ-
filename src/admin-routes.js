@@ -218,7 +218,7 @@ router.post("/printful/refresh/:id", async (req, res) => {
 
 router.post("/printful/mockups/:id", async (req, res) => {
   const printfulId = String(req.params.id || "");
-  if (!/^\\d{1,12}$/.test(printfulId)) return bad(res, "Invalid Printful product ID.");
+  if (!/^\d{1,12}$/.test(printfulId)) return bad(res, "Invalid Printful product ID.");
   const link = db.prepare("SELECT * FROM printful_product_links WHERE printful_product_id=?").get(printfulId);
   if (!link) return bad(res, "Import this Printful product into DarZ before generating mockups.", 404);
   try {
