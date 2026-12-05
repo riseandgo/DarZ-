@@ -39,8 +39,11 @@ CREATE TABLE IF NOT EXISTS orders (
   total_cents INTEGER NOT NULL, shipping_method TEXT NOT NULL,
   stripe_session_id TEXT, printful_order_id TEXT, error TEXT,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  shipments_json TEXT NOT NULL DEFAULT '[]'
 );
+const orderColumns = db.prepare("PRAGMA table_info(orders)").all().map(column => column.name);
+if (!orderColumns.includes("shipments_json")) db.exec("ALTER TABLE orders ADD COLUMN shipments_json TEXT NOT NULL DEFAULT '[]'");
 `);
 const quoteColumns = db.prepare("PRAGMA table_info(checkout_quotes)").all().map(column => column.name);
 if (!quoteColumns.includes("test_only")) db.exec("ALTER TABLE checkout_quotes ADD COLUMN test_only INTEGER NOT NULL DEFAULT 0");
@@ -354,20 +357,58 @@ async function handleStripeWebhook(req, res) {
 }
 
 
+// Printful v1 webhooks are unsigned. Protect the receiver with a long random URL secret.
+async function handlePrintfulWebhook(req, res) {
+  const configuredSecret = String(process.env.PRINTFUL_WEBHOOK_SECRET || "");
+  const suppliedSecret = String(req.params.secret || "");
+  if (configuredSecret.length < 32 || suppliedSecret.length !== configuredSecret.length ||
+      !crypto.timingSafeEqual(Buffer.from(suppliedSecret), Buffer.from(configuredSecret))) return res.status(404).send("Not found.");
+  const event = req.body || {};
+  if (event.type !== "package_shipped") return res.json({ received: true });
+  if (Number(event.store) !== Number(process.env.PRINTFUL_STORE_ID || "19178167")) return res.status(400).send("Unexpected Printful store.");
+  const printfulOrder = event.data?.order, shipment = event.data?.shipment;
+  const externalId = String(printfulOrder?.external_id || ""), printfulOrderId = String(printfulOrder?.id || "");
+  if (!/^[a-f0-9]{32}$/i.test(externalId) || !/^\d+$/.test(printfulOrderId) || !shipment) return res.status(400).send("Invalid shipment event.");
+  const order = db.prepare("SELECT id,printful_order_id,shipments_json FROM orders WHERE replace(id,'-','')=?").get(externalId);
+  if (!order || String(order.printful_order_id || "") !== printfulOrderId) return res.json({ received: true });
+  let trackingUrl = "";
+  try { const parsed = new URL(String(shipment.tracking_url || "")); if (parsed.protocol === "https:") trackingUrl = parsed.toString().slice(0, 1000); } catch {}
+  const trackingNumber = String(shipment.tracking_number ?? "").slice(0, 100);
+  const shipmentId = String(shipment.id ?? (trackingNumber + "|" + trackingUrl)).slice(0, 120);
+  const record = { id: shipmentId, carrier: String(shipment.carrier || "").slice(0, 80),
+    service: String(shipment.service || "").slice(0, 100), trackingNumber, trackingUrl,
+    shippedAt: Number(shipment.shipped_at || shipment.created || event.created || 0) };
+  let shipments = [];
+  try { shipments = JSON.parse(order.shipments_json || "[]"); } catch {}
+  const existing = shipments.findIndex(item => String(item.id) === shipmentId);
+  if (existing >= 0) shipments[existing] = record; else shipments.push(record);
+  db.prepare("UPDATE orders SET status='shipped',shipments_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=?")
+    .run(JSON.stringify(shipments.slice(-20)), order.id);
+  return res.json({ received: true });
+}
+
 // Customer order history. Only orders matching the signed-in account email are returned;
 // addresses, Stripe IDs and internal Printful errors are never exposed.
 router.get("/customer/orders", requireAuth, (req, res) => {
-  const rows = db.prepare(`SELECT id,status,items_json,total_cents,created_at,updated_at
+  const rows = db.prepare(`SELECT id,status,items_json,total_cents,created_at,updated_at,shipments_json
     FROM orders WHERE lower(email)=lower(?) ORDER BY created_at DESC LIMIT 50`).all(req.user.email);
   const orders = rows.map(order => {
-    let items = [];
+    let items = [], shipments = [];
     try { items = JSON.parse(order.items_json || "[]"); } catch {}
+    try { shipments = JSON.parse(order.shipments_json || "[]"); } catch {}
     return {
       reference: order.id.slice(-8).toUpperCase(),
       status: order.status,
       totalCents: order.total_cents,
       createdAt: order.created_at,
       updatedAt: order.updated_at,
+      shipments: shipments.slice(0, 20).map(shipment => ({
+        carrier: String(shipment.carrier || "").slice(0, 80),
+        service: String(shipment.service || "").slice(0, 100),
+        trackingNumber: String(shipment.trackingNumber || "").slice(0, 100),
+        trackingUrl: /^https:\/\//i.test(String(shipment.trackingUrl || "")) ? String(shipment.trackingUrl).slice(0, 1000) : "",
+        shippedAt: Number(shipment.shippedAt) > 0 ? Number(shipment.shippedAt) : null
+      })),
       items: items.map(item => ({
         name: String(item.name || "DarZ item").slice(0, 120),
         quantity: Math.max(1, Math.min(10, Number(item.quantity) || 1)),
@@ -409,4 +450,4 @@ router.post("/owner/checkout/orders/:id/retry", requireOwner, async (req, res) =
   }
 });
 
-module.exports = { router, handleStripeWebhook };
+module.exports = { router, handleStripeWebhook, handlePrintfulWebhook };
