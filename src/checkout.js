@@ -3,7 +3,7 @@
 const express = require("express");
 const crypto = require("node:crypto");
 const { db } = require("./db");
-const { cleanText, validEmail, requireOwner } = require("./auth");
+const { cleanText, validEmail, requireAuth, requireOwner } = require("./auth");
 const rateLimit = require("express-rate-limit");
 
 const router = express.Router();
@@ -280,6 +280,8 @@ async function createCheckout(req, res) {
     params.set("success_url", base + "/wear/order-success?session_id={CHECKOUT_SESSION_ID}");
     params.set("cancel_url", base + "/wear/bag?checkout=cancelled");
     params.set("metadata[order_id]", orderId);
+    // Ask Stripe to email the payment receipt to the checkout customer.
+    params.set("payment_intent_data[receipt_email]", quote.email);
     let index = 0;
     for (const item of items) {
       params.set(`line_items[${index}][price_data][currency]`, "aud");
@@ -350,6 +352,32 @@ async function handleStripeWebhook(req, res) {
   }
   res.json({ received: true });
 }
+
+
+// Customer order history. Only orders matching the signed-in account email are returned;
+// addresses, Stripe IDs and internal Printful errors are never exposed.
+router.get("/customer/orders", requireAuth, (req, res) => {
+  const rows = db.prepare(`SELECT id,status,items_json,total_cents,created_at,updated_at
+    FROM orders WHERE lower(email)=lower(?) ORDER BY created_at DESC LIMIT 50`).all(req.user.email);
+  const orders = rows.map(order => {
+    let items = [];
+    try { items = JSON.parse(order.items_json || "[]"); } catch {}
+    return {
+      reference: order.id.slice(-8).toUpperCase(),
+      status: order.status,
+      totalCents: order.total_cents,
+      createdAt: order.created_at,
+      updatedAt: order.updated_at,
+      items: items.map(item => ({
+        name: String(item.name || "DarZ item").slice(0, 120),
+        quantity: Math.max(1, Math.min(10, Number(item.quantity) || 1)),
+        size: String(item.size || "").slice(0, 40),
+        colour: String(item.colour || "").slice(0, 60)
+      }))
+    };
+  });
+  res.json({ orders });
+});
 
 // Owner-only order list for monitoring payments and Printful handoff.
 router.get("/owner/checkout/orders", requireOwner, (req, res) => {
