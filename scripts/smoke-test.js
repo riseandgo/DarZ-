@@ -56,7 +56,9 @@ const section = t => console.log("\n" + t);
   r = await anon.get("/api/nope"); check("unknown API route returns JSON 404", r.status === 404 && r.json?.error);
   r = await anon.get("/api/customer/orders"); check("customer order history requires sign-in", r.status === 401);
   r = await anon.req("POST", "/api/auth/login", { email: "a@b.co", password: "x" }, { noCsrf: true }); check("state-changing request without CSRF token is refused", r.status === 403);
-  check("security headers present (CSP, nosniff)", !!(await anon.get("/")).headers.get("content-security-policy") && (await anon.get("/")).headers.get("x-content-type-options") === "nosniff");
+  const securityHeaders = (await anon.get("/")).headers;
+  check("security headers present (CSP, nosniff)", !!securityHeaders.get("content-security-policy") && securityHeaders.get("x-content-type-options") === "nosniff");
+  check("CSP permits only DarZ and Printful image hosts", /img-src[^;]*https:\/\/files\.cdn\.printful\.com/.test(securityHeaders.get("content-security-policy") || ""));
 
   section("1. Customer accounts");
   r = await cust.post("/api/auth/register", { name: "Cara Customer", email: "cara@example.com", password: "short" });
