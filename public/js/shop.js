@@ -18,7 +18,7 @@
   function add(product, size, colour, syncVariantId = null, unitPrice = product.priceAud) {
     const items = bag();
     const found = items.find(x => x.slug === product.slug && x.size === size && x.colour === colour && x.syncVariantId === syncVariantId);
-    if (found) found.quantity += 1;
+    if (found) found.quantity = Math.min(10, Math.max(1, Number(found.quantity) || 1) + 1);
     else items.push({
       slug: product.slug,
       name: product.name,
@@ -141,7 +141,7 @@
     const items = bag();
     if (!items.length) return `<section class="wear-section"><span class="wear-kicker">DARZ WEAR</span><h1>Your cart is empty.</h1><p>Looks like you haven't added anything yet.</p><a class="btn" href="/wear">Explore DarZ Wear</a></section>`;
     return `<section class="wear-section"><span class="wear-kicker">DARZ WEAR</span><h1>Your cart.</h1><div class="wear-bag-layout">
-      <div class="wear-bag-items">${items.map((item, i) => `<article class="wear-bag-item">${item.image ? `<img src="${esc(item.image)}" alt="${esc(item.name)}">` : ""}<div><h3>${esc(item.name)}</h3><p>${esc(item.size)}${item.colour ? " · " + esc(item.colour) : ""}</p><p>Quantity: ${item.quantity}</p><strong>${money(item.price * item.quantity)}</strong><button class="wear-remove" data-remove="${i}">Remove</button></div></article>`).join("")}</div>
+      <div class="wear-bag-items">${items.map((item, i) => `<article class="wear-bag-item">${item.image ? `<img src="${esc(item.image)}" alt="${esc(item.name)}">` : ""}<div><h3>${esc(item.name)}</h3><p>${esc(item.size)}${item.colour ? " · " + esc(item.colour) : ""}</p><div class="wear-quantity" aria-label="Quantity controls"><button type="button" data-qty-minus="${i}" aria-label="Decrease quantity">−</button><output aria-live="polite">${item.quantity}</output><button type="button" data-qty-plus="${i}" aria-label="Increase quantity" ${item.quantity >= 10 ? "disabled" : ""}>+</button><span class="wear-quantity-limit">Max 10</span></div><strong>${money(item.price * item.quantity)}</strong><button class="wear-remove" data-remove="${i}">Remove</button></div></article>`).join("")}</div>
       <aside class="wear-checkout"><h2>Order summary</h2><div class="wear-total"><span>Subtotal</span><strong>${money(total(items))}</strong></div>
       <p>Delivery is calculated using live Printful shipping rates for Australian addresses.</p>
       <form id="wear-checkout-form">
@@ -193,6 +193,20 @@
           const headerCart = document.querySelector('.nav-actions a[href="/wear/cart"]');
           if (headerCart) headerCart.innerHTML = `Cart <span class="cart-count">${bagCount()}</span>`;
         } catch (e) { button.textContent = e.message; }
+      });
+    });
+
+    document.querySelectorAll("[data-qty-minus], [data-qty-plus]").forEach(button => {
+      button.addEventListener("click", () => {
+        const index = Number(button.dataset.qtyMinus ?? button.dataset.qtyPlus);
+        if (!Number.isInteger(index)) return;
+        const items = bag();
+        const item = items[index];
+        if (!item) return;
+        const current = Math.min(10, Math.max(1, Number(item.quantity) || 1));
+        item.quantity = button.hasAttribute("data-qty-plus") ? Math.min(10, current + 1) : Math.max(1, current - 1);
+        save(items);
+        DarZ.go("/wear/cart");
       });
     });
 
