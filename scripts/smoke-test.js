@@ -54,6 +54,7 @@ const section = t => console.log("\n" + t);
   r = await anon.get("/"); check("home page served", r.status === 200 && r.text.includes("DarZ"));
   r = await anon.get("/products/some-slug"); check("clean product URLs fall back to the site shell", r.status === 200 && r.text.includes('id="app"'));
   r = await anon.get("/api/nope"); check("unknown API route returns JSON 404", r.status === 404 && r.json?.error);
+  r = await anon.get("/api/customer/orders"); check("customer order history requires sign-in", r.status === 401);
   r = await anon.req("POST", "/api/auth/login", { email: "a@b.co", password: "x" }, { noCsrf: true }); check("state-changing request without CSRF token is refused", r.status === 403);
   check("security headers present (CSP, nosniff)", !!(await anon.get("/")).headers.get("content-security-policy") && (await anon.get("/")).headers.get("x-content-type-options") === "nosniff");
 
@@ -68,6 +69,7 @@ const section = t => console.log("\n" + t);
   r = await cust.post("/api/auth/register", { name: "Cara Customer", email: "cara@example.com", password: PW, role: "owner" });
   check("customer registration works", r.status === 200 && r.json.user?.email === "cara@example.com", r.text);
   check("registering with role:'owner' still creates a customer", r.json.user?.role === "customer");
+  r = await cust.get("/api/customer/orders"); check("signed-in customer can open an empty order history", r.status === 200 && Array.isArray(r.json?.orders) && r.json.orders.length === 0);
   await cust.getCsrf();
   r = await cust.get("/api/auth/me"); check("session persists after registration", r.json.user?.email === "cara@example.com");
   r = await cust.post("/api/auth/logout"); check("sign-out works", r.status === 200);
