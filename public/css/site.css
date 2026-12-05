@@ -1086,3 +1086,13 @@ input:focus,select:focus,textarea:focus{border-color:#075da5;box-shadow:0 0 0 2p
 /* Header cart button */
 .cart-count{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;margin-left:3px;border-radius:50%;background:#111713;color:#fff;font-size:10px;line-height:1}
 @media(max-width:700px){.nav-actions .cart-count{min-width:15px;height:15px;font-size:9px;margin-left:2px}}
+
+
+/* My DarZ customer order history */
+.customer-orders { margin: 26px 0; padding-top: 22px; border-top: 1px solid var(--line, #d9ddd8); }
+.customer-orders > h3 { margin: 0 0 6px; }
+.customer-order { padding: 16px 0; border-top: 1px solid var(--line, #d9ddd8); }
+.customer-order > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.customer-order > div span { color: var(--muted, #68716b); font-size: .9em; }
+.customer-order p { margin: 8px 0; font-weight: 600; }
+.customer-order ul { margin: 8px 0 12px; padding-left: 20px; }
