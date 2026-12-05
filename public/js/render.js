@@ -31,7 +31,26 @@
     const imgs = (p.images || []).map(safeImg).filter(Boolean);
     const main = imgs.length ? `<img id="galleryMain" src="${imgs[0]}" alt="${esc(p.name)}">` : productArt(p);
     const thumbs = imgs.length > 1 ? `<div class="gallery-thumbs">${imgs.map((s, i) => `<button type="button" class="thumb${i ? "" : " on"}" data-thumb="${s}" aria-label="Show image ${i + 1}"><img src="${s}" alt=""></button>`).join("")}</div>` : "";
-    const badge = p.priceMode === "coming_soon" ? "Coming soon" : p.status === "draft" ? "Draft preview" : "";
+    const badge = p.status === "draft" ? "Draft preview" : "";
+    const detailVariants = (p.printfulVariants || []).filter(v =>
+      v.synced && v.catalogVariantId && v.currency === "AUD" &&
+      Number.isFinite(v.retailPrice) && v.retailPrice >= 0 && v.size && v.colour
+    );
+    const detailSizes = [...new Set(detailVariants.map(v => v.size))];
+    const detailColours = [...new Set(detailVariants.map(v => v.colour))];
+    const firstVariant = detailVariants[0];
+    const buyControls = firstVariant ? `
+      <div class="product-buy-options">
+        <label for="detailSize">Size
+          <select id="detailSize" data-detail-size>${detailSizes.map(s => `<option value="${esc(s)}" ${s === firstVariant.size ? "selected" : ""}>${esc(s)}</option>`).join("")}</select>
+        </label>
+        <label for="detailColour">Colour
+          <select id="detailColour" data-detail-colour>${detailColours.map(c => `<option value="${esc(c)}" ${c === firstVariant.colour ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>
+        </label>
+        <div class="price" data-detail-price>${esc(money(firstVariant.retailPrice))}</div>
+        <button class="btn" type="button" data-detail-add>Add to cart +</button>
+        <p class="status" data-detail-status role="status" aria-live="polite"></p>
+      </div>` : "";
     const specs = [...specGroups(p.specs)].map(([g, rows]) => `<div class="spec-group">${g ? `<h4>${esc(g)}</h4>` : ""}${specTable(rows)}</div>`).join("");
     const subject = encodeURIComponent(p.name);
     return `<div class="page-shell product-page" style="--accent:${colourOf(p.colour)}">
@@ -39,8 +58,8 @@
       <div class="container product-hero"><div class="gallery"><div class="gallery-main">${main}</div>${thumbs}</div>
         <div class="product-summary">${badge ? `<span class="concept-label">${esc(badge)}</span>` : ""}
           <h1 data-vkey="product-name">${esc(p.name)}</h1>${p.model ? `<div class="model">${esc(p.model)}</div>` : ""}
-          ${p.summary ? `<p class="lead" data-vkey="product-summary">${esc(p.summary)}</p>` : ""}${priceHtml(p)}
-          <div class="hero-actions"><a class="btn" href="/contact?subject=${subject}">Enquire about this ${isVehicle(p.category) ? "vehicle" : "product"}</a></div></div></div>
+          ${p.summary ? `<p class="lead" data-vkey="product-summary">${esc(p.summary)}</p>` : ""}${firstVariant ? "" : priceHtml(p)}
+          ${firstVariant ? buyControls : `<div class="hero-actions"><a class="btn" href="/contact?subject=${subject}">Enquire about this ${isVehicle(p.category) ? "vehicle" : "product"}</a></div>`}</div></div>
       <div class="container product-body">
         ${p.description ? `<section class="pblock"><h2>Overview</h2><div class="prose" data-vkey="product-description">${para(p.description)}</div></section>` : ""}
         ${(p.components || []).length ? `<section class="pblock"><h2>Components</h2><ul class="component-list">${p.components.map(c => `<li><b>${esc(c.name)}</b>${c.optional ? `<span class="chip">Optional</span>` : ""}${c.description ? `<p>${esc(c.description)}</p>` : ""}</li>`).join("")}</ul></section>` : ""}
