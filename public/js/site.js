@@ -166,7 +166,7 @@
       else if (path === "/products") { html = await productsPage(location.search); title = "Products"; }
       else if (/^\/products\/[a-z0-9-]+$/.test(path)) {
         const { product } = await api("/api/products/" + path.split("/")[2]);
-        html = DarZ.renderProduct(product); title = product.name; after = () => DarZ.wireGallery(app);
+        html = DarZ.renderProduct(product); title = product.name; after = () => { DarZ.wireGallery(app); DarZWear.wireProductDetail(product); };
       } else if (/^\/[a-z0-9-]+$/.test(path)) {
         const { page, products } = await api("/api/pages/" + path.slice(1));
         html = DarZ.renderPage(page, products); title = page.title;
