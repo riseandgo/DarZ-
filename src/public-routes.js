@@ -33,6 +33,7 @@ const publicProduct = row => {
     size: String(v.size || "").slice(0, 40),
     colour: String(v.color || v.color_name || "").slice(0, 60),
     name: String(v.name || "").slice(0, 120),
+    image: /^https:\/\/files\.cdn\.printful\.com\//i.test(String(v.product?.image || "")) ? String(v.product.image).slice(0, 1000) : "",
     retailPrice: darzWearRetailPrice(v.size, v.retail_price == null ? null : Number(v.retail_price)),
     currency: String(v.currency || "AUD").toUpperCase(),
     synced: v.synced !== false
