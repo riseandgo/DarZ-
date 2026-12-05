@@ -32,6 +32,7 @@
     const printfulImgs = (p.printfulVariants || []).map(v => v.image).filter(Boolean);
     const imgs = [...new Set([...localImgs, ...printfulImgs])].slice(0, 20);
     const main = imgs.length ? `<img id="galleryMain" src="${imgs[0]}" alt="${esc(p.name)} mockup" loading="eager">` : productArt(p);
+    const sideMockups = imgs.length > 1 ? `<button type="button" class="gallery-side gallery-side-prev" data-gallery-step="-1" aria-label="Previous mockup"><img src="${esc(imgs[imgs.length - 1])}" alt="" loading="lazy"></button><button type="button" class="gallery-side gallery-side-next" data-gallery-step="1" aria-label="Next mockup"><img src="${esc(imgs[1])}" alt="" loading="lazy"></button>` : "";
     const thumbs = imgs.length > 1 ? `<div class="gallery-thumbs" aria-label="Product mockups">${imgs.map((s, i) => `<button type="button" class="thumb${i ? "" : " on"}" data-thumb="${esc(s)}" aria-label="Show mockup ${i + 1}"><img src="${esc(s)}" alt="Mockup ${i + 1}" loading="lazy"></button>`).join("")}</div>` : "";
     const badge = p.status === "draft" ? "Draft preview" : "";
     const detailVariants = (p.printfulVariants || []).filter(v =>
@@ -57,7 +58,7 @@
     const subject = encodeURIComponent(p.name);
     return `<div class="page-shell product-page" style="--accent:${colourOf(p.colour)}">
       <nav class="crumbs" aria-label="Breadcrumb"><a href="/products">Products</a><span>/</span><a href="/products?category=${esc(slug(p.category))}">${esc(p.category)}</a></nav>
-      <div class="container product-hero"><div class="gallery"><div class="gallery-main">${main}</div>${thumbs}</div>
+      <div class="container product-hero"><div class="gallery"><div class="gallery-main">${sideMockups}${main}</div>${thumbs}</div>
         <div class="product-summary">${badge ? `<span class="concept-label">${esc(badge)}</span>` : ""}
           <h1 data-vkey="product-name">${esc(p.name)}</h1>${p.model ? `<div class="model">${esc(p.model)}</div>` : ""}
           ${p.summary ? `<p class="lead" data-vkey="product-summary">${esc(p.summary)}</p>` : ""}${firstVariant ? "" : priceHtml(p)}
@@ -88,11 +89,24 @@
   const renderPage = (page, products) => `<div class="page-shell custom-page layout-${esc(page.layout || "standard")}"><div class="custom-inner">${(page.blocks || []).map((b, i) => renderBlock(b, products, `block-${i}`)).join("") || `<div class="empty">This page has no content yet.</div>`}</div></div>`;
 
   function wireGallery(root) {
-    root.querySelectorAll("[data-thumb]").forEach(b => b.addEventListener("click", () => {
-      const m = root.querySelector("#galleryMain"); if (m) m.src = b.dataset.thumb;
-      root.querySelectorAll("[data-thumb]").forEach(x => x.classList.toggle("on", x === b));
-      b.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
-    }));
+    const thumbs = [...root.querySelectorAll("[data-thumb]")];
+    const main = root.querySelector("#galleryMain");
+    const sideButtons = [...root.querySelectorAll("[data-gallery-step]")];
+    if (!main || !thumbs.length) return;
+    const images = thumbs.map(b => b.dataset.thumb);
+    let current = Math.max(0, thumbs.findIndex(b => b.classList.contains("on")));
+    const show = next => {
+      current = (next + images.length) % images.length;
+      main.src = images[current];
+      thumbs.forEach((b,i) => b.classList.toggle("on", i === current));
+      const prev = root.querySelector(".gallery-side-prev img");
+      const after = root.querySelector(".gallery-side-next img");
+      if (prev) prev.src = images[(current - 1 + images.length) % images.length];
+      if (after) after.src = images[(current + 1) % images.length];
+      thumbs[current].scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+    };
+    thumbs.forEach((b,i) => b.addEventListener("click", () => show(i)));
+    sideButtons.forEach(b => b.addEventListener("click", () => show(current + Number(b.dataset.galleryStep))));
   }
   g.DarZ = { esc, money, slug, safeHref, safeImg, isVehicle, vehicleArt, productArt, productCard, productGrid, renderProduct, renderPage, wireGallery, priceShort };
 })(window);
