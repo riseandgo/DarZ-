@@ -42,9 +42,9 @@ CREATE TABLE IF NOT EXISTS orders (
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   shipments_json TEXT NOT NULL DEFAULT '[]'
 );
+`);
 const orderColumns = db.prepare("PRAGMA table_info(orders)").all().map(column => column.name);
 if (!orderColumns.includes("shipments_json")) db.exec("ALTER TABLE orders ADD COLUMN shipments_json TEXT NOT NULL DEFAULT '[]'");
-`);
 const quoteColumns = db.prepare("PRAGMA table_info(checkout_quotes)").all().map(column => column.name);
 if (!quoteColumns.includes("test_only")) db.exec("ALTER TABLE checkout_quotes ADD COLUMN test_only INTEGER NOT NULL DEFAULT 0");
 
