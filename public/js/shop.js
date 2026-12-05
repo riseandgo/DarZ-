@@ -257,5 +257,39 @@
     }
   }
 
-  window.DarZWear = { page, wire, cartCount: bagCount };
+  function wireProductDetail(product) {
+    const sizeSelect = document.querySelector("[data-detail-size]");
+    const colourSelect = document.querySelector("[data-detail-colour]");
+    const addButton = document.querySelector("[data-detail-add]");
+    const priceEl = document.querySelector("[data-detail-price]");
+    const status = document.querySelector("[data-detail-status]");
+    if (!sizeSelect || !colourSelect || !addButton) return;
+    const variants = (product.printfulVariants || []).filter(v =>
+      v.synced && v.catalogVariantId && v.currency === "AUD" &&
+      Number.isFinite(v.retailPrice) && v.retailPrice >= 0
+    );
+    const selectedVariant = () => variants.find(v =>
+      v.size === sizeSelect.value && v.colour === colourSelect.value
+    );
+    const update = () => {
+      const variant = selectedVariant();
+      addButton.disabled = !variant;
+      addButton.textContent = variant ? "Add to cart +" : "Unavailable combination";
+      if (priceEl) priceEl.textContent = variant ? money(variant.retailPrice) : "Unavailable";
+    };
+    sizeSelect.addEventListener("change", update);
+    colourSelect.addEventListener("change", update);
+    addButton.addEventListener("click", () => {
+      const variant = selectedVariant();
+      if (!variant) return;
+      add(product, variant.size, variant.colour, variant.syncVariantId, variant.retailPrice);
+      addButton.textContent = "Added to cart ✓";
+      if (status) status.textContent = `${variant.size} · ${variant.colour} added to your cart.`;
+      const headerCart = document.querySelector('.nav-actions a[href="/wear/cart"]');
+      if (headerCart) headerCart.innerHTML = `Cart <span class="cart-count">${bagCount()}</span>`;
+    });
+    update();
+  }
+
+  window.DarZWear = { page, wire, wireProductDetail, cartCount: bagCount };
 })();
