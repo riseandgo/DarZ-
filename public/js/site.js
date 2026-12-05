@@ -106,6 +106,7 @@
             pending: "Awaiting payment", checkout_created: "Payment checkout started",
             checkout_error: "Checkout could not be started", fulfilment_processing: "Preparing your order",
             printful_draft: "Order received by our fulfilment partner",
+            shipped: "Shipped — your DarZ gear is on its way",
             fulfilment_error: "Payment received — fulfilment needs attention"
           };
           list.innerHTML = result.orders.map(order => {
@@ -113,7 +114,12 @@
             const when = Number.isNaN(date.getTime()) ? esc(order.createdAt) : esc(date.toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" }));
             const total = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" }).format((Number(order.totalCents) || 0) / 100);
             const items = order.items.map(item => `<li>${esc(item.name)} · ${item.quantity}${item.size ? " · " + esc(item.size) : ""}${item.colour ? " · " + esc(item.colour) : ""}</li>`).join("");
-            return `<article class="customer-order"><div><strong>Order #${esc(order.reference)}</strong><span>${when}</span></div><p>${esc(labels[order.status] || "Order status updating")}</p><ul>${items}</ul><strong>${total}</strong></article>`;
+            const tracking = (order.shipments || []).map(shipment => {
+              const details = [shipment.carrier, shipment.service, shipment.trackingNumber ? "Tracking " + shipment.trackingNumber : ""].filter(Boolean).map(esc).join(" · ");
+              const link = /^https:\/\//i.test(String(shipment.trackingUrl || "")) ? `<a href="${esc(shipment.trackingUrl)}" target="_blank" rel="noopener noreferrer">Track shipment ↗</a>` : "";
+              return `<p class="order-tracking">${details || "Shipment dispatched"} ${link}</p>`;
+            }).join("");
+            return `<article class="customer-order"><div><strong>Order #${esc(order.reference)}</strong><span>${when}</span></div><p>${esc(labels[order.status] || "Order status updating")}</p><ul>${items}</ul>${tracking}<strong>${total}</strong></article>`;
           }).join("");
         }
       } catch (error) {
