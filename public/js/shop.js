@@ -18,8 +18,11 @@
   function add(product, size, colour, syncVariantId = null, unitPrice = product.priceAud) {
     const items = bag();
     const found = items.find(x => x.slug === product.slug && x.size === size && x.colour === colour && x.syncVariantId === syncVariantId);
-    if (found) found.quantity = Math.min(10, Math.max(1, Number(found.quantity) || 1) + 1);
-    else items.push({
+    if (found) {
+      found.quantity = Math.min(10, Math.max(1, Number(found.quantity) || 1));
+      if (found.quantity >= 10) return false;
+      found.quantity += 1;
+    } else items.push({
       slug: product.slug,
       name: product.name,
       price: Number(unitPrice),
@@ -27,6 +30,7 @@
       size, colour, syncVariantId, quantity: 1
     });
     save(items);
+    return true;
   }
 
   function total(items) {
@@ -181,11 +185,17 @@
               button.textContent = "Choose an available option";
               return;
             }
-            add(product, variant.size || variant.name || "Selected option", variant.colour || "", variant.syncVariantId, variant.retailPrice);
+            if (!add(product, variant.size || variant.name || "Selected option", variant.colour || "", variant.syncVariantId, variant.retailPrice)) {
+              button.textContent = "Maximum quantity is 10";
+              return;
+            }
           } else {
             const size = document.querySelector(`[data-size="${CSS.escape(slug)}"]`).value;
             const colour = document.querySelector(`[data-colour="${CSS.escape(slug)}"]`).value;
-            add(product, size, colour);
+            if (!add(product, size, colour)) {
+              button.textContent = "Maximum quantity is 10";
+              return;
+            }
           }
           button.textContent = "Added to cart ✓";
           const bagLink = document.querySelector(".wear-heading .btn");
@@ -296,7 +306,10 @@
     addButton.addEventListener("click", () => {
       const variant = selectedVariant();
       if (!variant) return;
-      add(product, variant.size, variant.colour, variant.syncVariantId, variant.retailPrice);
+      if (!add(product, variant.size, variant.colour, variant.syncVariantId, variant.retailPrice)) {
+        if (status) status.textContent = "Maximum quantity of 10 reached for this option.";
+        return;
+      }
       addButton.textContent = "Added to cart ✓";
       if (status) status.textContent = `${variant.size} · ${variant.colour} added to your cart.`;
       const headerCart = document.querySelector('.nav-actions a[href="/wear/cart"]');
