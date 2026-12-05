@@ -28,9 +28,11 @@
   const specTable = rows => `<dl class="spec-list">${rows.map(r => `<div><dt>${esc(r.label)}</dt><dd>${esc(r.value) || "—"}</dd></div>`).join("")}</dl>`;
 
   function renderProduct(p) {
-    const imgs = (p.images || []).map(safeImg).filter(Boolean);
-    const main = imgs.length ? `<img id="galleryMain" src="${imgs[0]}" alt="${esc(p.name)}">` : productArt(p);
-    const thumbs = imgs.length > 1 ? `<div class="gallery-thumbs">${imgs.map((s, i) => `<button type="button" class="thumb${i ? "" : " on"}" data-thumb="${s}" aria-label="Show image ${i + 1}"><img src="${s}" alt=""></button>`).join("")}</div>` : "";
+    const localImgs = (p.images || []).map(safeImg).filter(Boolean);
+    const printfulImgs = (p.printfulVariants || []).map(v => v.image).filter(Boolean);
+    const imgs = [...new Set([...localImgs, ...printfulImgs])].slice(0, 20);
+    const main = imgs.length ? `<img id="galleryMain" src="${imgs[0]}" alt="${esc(p.name)} mockup" loading="eager">` : productArt(p);
+    const thumbs = imgs.length > 1 ? `<div class="gallery-thumbs" aria-label="Product mockups">${imgs.map((s, i) => `<button type="button" class="thumb${i ? "" : " on"}" data-thumb="${esc(s)}" aria-label="Show mockup ${i + 1}"><img src="${esc(s)}" alt="Mockup ${i + 1}" loading="lazy"></button>`).join("")}</div>` : "";
     const badge = p.status === "draft" ? "Draft preview" : "";
     const detailVariants = (p.printfulVariants || []).filter(v =>
       v.synced && v.catalogVariantId && v.currency === "AUD" &&
@@ -89,6 +91,7 @@
     root.querySelectorAll("[data-thumb]").forEach(b => b.addEventListener("click", () => {
       const m = root.querySelector("#galleryMain"); if (m) m.src = b.dataset.thumb;
       root.querySelectorAll("[data-thumb]").forEach(x => x.classList.toggle("on", x === b));
+      b.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
     }));
   }
   g.DarZ = { esc, money, slug, safeHref, safeImg, isVehicle, vehicleArt, productArt, productCard, productGrid, renderProduct, renderPage, wireGallery, priceShort };
