@@ -71,6 +71,54 @@ async function savePrintfulThumbnail(rawUrl) {
   return "/uploads/" + filename;
 }
 
+async function printfulPost(endpoint, body) {
+  const token = process.env.PRINTFUL_API_TOKEN;
+  if (!token) {
+    const error = new Error("Printful isn't connected yet. Add PRINTFUL_API_TOKEN to the server environment.");
+    error.status = 503;
+    throw error;
+  }
+  const response = await fetch("https://api.printful.com" + endpoint, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "X-PF-Store-Id": PRINTFUL_STORE_ID,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(20000)
+  });
+  let data = {};
+  try { data = await response.json(); } catch {}
+  if (!response.ok) {
+    const message = typeof data.result === "string" ? data.result : data.error?.message;
+    const error = new Error(message || `Printful returned HTTP ${response.status}.`);
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+async function savePrintfulMockup(rawUrl, label) {
+  let url;
+  try { url = new URL(String(rawUrl || "")); } catch { return ""; }
+  if (url.protocol !== "https:" || url.hostname !== "printful-upload.s3-accelerate.amazonaws.com") return "";
+  const response = await fetch(url, { signal: AbortSignal.timeout(15000), redirect: "error" });
+  if (!response.ok) return "";
+  const type = String(response.headers.get("content-type") || "").split(";")[0].toLowerCase();
+  const ext = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" })[type];
+  if (!ext) return "";
+  const declared = Number(response.headers.get("content-length") || 0);
+  if (declared > 8 * 1024 * 1024) return "";
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (!bytes.length || bytes.length > 8 * 1024 * 1024) return "";
+  const filename = crypto.randomBytes(16).toString("hex") + "." + ext;
+  fs.writeFileSync(path.join(UPLOAD_DIR, filename), bytes, { flag: "wx" });
+  db.prepare("INSERT INTO media (filename,original_name,mime,size) VALUES (?,?,?,?)")
+    .run(filename, `DarZ Printful mockup — ${String(label || "view").slice(0, 80)}`, type, bytes.length);
+  return "/uploads/" + filename;
+}
+
 router.get("/printful/status", async (req, res) => {
   if (!process.env.PRINTFUL_API_TOKEN) return res.json({ connected: false, storeId: PRINTFUL_STORE_ID, message: "Private token is not configured on this server." });
   try {
@@ -165,6 +213,92 @@ router.post("/printful/refresh/:id", async (req, res) => {
         .run(thumbnailUrl,JSON.stringify(variants),printfulId);
     })();
     res.json({product:getProduct(link.local_product_id),variantCount:variants.length,imageImported:images.length>0,message:"DarZ product details refreshed from Printful."});
+  } catch (error) { printfulFail(res, error); }
+});
+
+router.post("/printful/mockups/:id", async (req, res) => {
+  const printfulId = String(req.params.id || "");
+  if (!/^\\d{1,12}$/.test(printfulId)) return bad(res, "Invalid Printful product ID.");
+  const link = db.prepare("SELECT * FROM printful_product_links WHERE printful_product_id=?").get(printfulId);
+  if (!link) return bad(res, "Import this Printful product into DarZ before generating mockups.", 404);
+  try {
+    const detailResponse = await printfulRequest("/store/products/" + encodeURIComponent(printfulId));
+    const variants = detailResponse.result?.sync_variants || [];
+    if (!variants.length) return bad(res, "Printful returned no synced variants.", 502);
+    const productId = Number(variants.find(v => Number(v.product_id) > 0)?.product_id || 0);
+    if (!productId) return bad(res, "Printful did not provide a catalogue product ID for these variants.", 502);
+
+    const colours = new Map();
+    for (const v of variants) {
+      const colour = String(v.color || v.color_name || "").trim();
+      const catalogVariantId = Number(v.variant_id || 0);
+      if (!colour || !Number.isSafeInteger(catalogVariantId) || catalogVariantId <= 0 || colours.has(colour)) continue;
+      const front = v.files?.find(f => f.type === "default")?.preview_url;
+      const back = v.files?.find(f => f.type === "back")?.preview_url;
+      if (front && back) colours.set(colour, { variantId: catalogVariantId, front, back });
+    }
+    const selected = [...colours.entries()];
+    if (!selected.length) return bad(res, "No colour variants had both front and back print files available.", 502);
+
+    const position = { area_width: 1800, area_height: 2400, width: 1800, height: 2400, top: 0, left: 0 };
+    const taskResponse = await printfulPost(`/mockup-generator/create-task/${productId}`, {
+      variant_ids: selected.map(([, v]) => v.variantId),
+      format: "jpg",
+      width: 1200,
+      option_groups: ["Men's 2"],
+      options: ["Front", "Back"],
+      files: [
+        { placement: "front", image_url: selected[0][1].front, position },
+        { placement: "back", image_url: selected[0][1].back, position }
+      ]
+    });
+    const taskKey = taskResponse.result?.task_key;
+    if (!taskKey) return bad(res, "Printful did not return a mockup task key.", 502);
+
+    let task = null;
+    for (let attempt = 0; attempt < 30; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      const check = await printfulRequest("/mockup-generator/task?task_key=" + encodeURIComponent(taskKey));
+      task = check.result || null;
+      if (task?.status === "completed" || task?.status === "failed") break;
+    }
+    if (task?.status !== "completed") {
+      return res.status(502).json({ error: task?.status === "failed" ? "Printful could not generate these mockups." : "Printful is still generating mockups. Try again in a moment.", taskKey, status: task?.status || "pending" });
+    }
+
+    const images = [];
+    const addMockup = (rawUrl, fallbackLabel) => {
+      if (!rawUrl || images.some(x => x.rawUrl === rawUrl)) return;
+      const filename = String(rawUrl).split("?")[0].split("/").pop() || "";
+      const detected = filename.match(/-(front|back)-/i)?.[1]?.toLowerCase();
+      images.push({ rawUrl, label: detected || String(fallbackLabel || "view").toLowerCase() });
+    };
+    for (const mockup of task.mockups || []) {
+      addMockup(mockup.mockup_url, mockup.placement);
+      for (const extra of mockup.extra || []) addMockup(extra.url, extra.title || extra.option || "view");
+    }
+    if (!images.length) return bad(res, "Printful completed the task but returned no mockup images.", 502);
+
+    const local = db.prepare("SELECT * FROM products WHERE id=?").get(link.local_product_id);
+    if (!local) return bad(res, "The linked DarZ product no longer exists.", 404);
+    let saved = [];
+    for (const image of images) {
+      const localUrl = await savePrintfulMockup(image.rawUrl, image.label);
+      if (localUrl) saved.push(localUrl);
+    }
+    if (!saved.length) return bad(res, "Printful generated the mockups, but DarZ could not download them. Try again.", 502);
+    let existing = [];
+    try { existing = JSON.parse(local.images_json || "[]"); } catch {}
+    const merged = [...new Set([...(Array.isArray(existing) ? existing : []), ...saved])];
+    db.prepare("UPDATE products SET images_json=?,updated_at=? WHERE id=?")
+      .run(JSON.stringify(merged), now(), link.local_product_id);
+    res.json({
+      productId: link.local_product_id,
+      colourCount: selected.length,
+      mockupCount: saved.length,
+      images: saved,
+      message: `Saved ${saved.length} Printful mockup images across ${selected.length} colours to the DarZ Media Library and product gallery.`
+    });
   } catch (error) { printfulFail(res, error); }
 });
 
