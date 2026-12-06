@@ -71,7 +71,32 @@ function routeHandler(router, method, path) {
   assert.equal(response.product.slug, "darz-outback-tee");
   assert.deepEqual(pool.calls.at(-1).values, ["darz-outback-tee"]);
 
-  console.log("PostgreSQL public-route tests: 14 assertions passed, 0 failed");
+  const site = routeHandler(router, "get", "/site");
+  await site({}, { json(body) { response = body; return this; } }, error => { if (error) throw error; });
+  assert.equal(response.settings.slogan, "So smooth you can see the starz");
+  assert.equal(response.settings.announcement, "Hello DarZ");
+  assert.equal(response.categories[0].slug, "darz-wear");
+
+  const enquiry = routeHandler(router, "post", "/enquiries");
+  await enquiry(
+    { body: { name: "Pat", email: "pat@example.com", topic: "Question", message: "Hello" } },
+    { json(body) { response = body; return this; } },
+    error => { if (error) throw error; }
+  );
+  assert.equal(response.message, "Thanks — your enquiry has been received.");
+  assert.match(pool.calls.at(-1).sql, /INSERT INTO enquiries/);
+  assert.equal(pool.calls.at(-1).values[0], null);
+
+  const saveConfiguration = routeHandler(router, "post", "/configurations");
+  await saveConfiguration(
+    { body: { configuration: { model: "DarZ" } }, user: { id: 7 } },
+    { json(body) { response = body; return this; } },
+    error => { if (error) throw error; }
+  );
+  assert.equal(response.message, "Configuration saved to your customer account.");
+  assert.deepEqual(pool.calls.at(-1).values, [7, JSON.stringify({ model: "DarZ" })]);
+
+  console.log("PostgreSQL public-route tests: 22 assertions passed, 0 failed");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
