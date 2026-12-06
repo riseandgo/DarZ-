@@ -46,7 +46,7 @@ function fakePool(rows, existingBytes = 0) {
     const overBudget = fakePool([], MAX_MEDIA_STORAGE_BYTES + 1);
     await assert.rejects(importMediaBlobs({ pool: overBudget, uploadDir: root }), /256 MB/);
 
-    console.log("PostgreSQL media blob import tests: 8 assertions passed, 0 failed");
+    console.log("PostgreSQL media blob import tests: 7 assertions passed, 0 failed");
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
