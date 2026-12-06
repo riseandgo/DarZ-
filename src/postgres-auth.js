@@ -39,6 +39,16 @@ function createPostgresAuth(pool) {
   const loginLimiter = rateLimit(failedOnly);
   const registerLimiter = rateLimit({ ...failedOnly, skipSuccessfulRequests: false, limit: 20 });
 
+  const csrf = (req, res, next) => {
+    if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
+    const supplied = Buffer.from(req.get("X-CSRF-Token") || "");
+    const expected = Buffer.from(req.session?.csrfToken || "");
+    if (!supplied.length || supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) {
+      return res.status(403).json({ error: "Your security token expired. Please try again.", code: "CSRF" });
+    }
+    next();
+  };
+
   // Never trust role or profile data stored in the session. Re-read it from PG
   // for every protected request, matching the existing SQLite security model.
   async function currentUser(req) {
@@ -153,7 +163,7 @@ function createPostgresAuth(pool) {
     return result;
   }
 
-  return Object.freeze({ router, currentUser, requireAuth, requireOwner, bootstrapOwnerFromEnv, store });
+  return Object.freeze({ router, csrf, currentUser, requireAuth, requireOwner, bootstrapOwnerFromEnv, store });
 }
 
 module.exports = { createPostgresAuth, hashPassword, verifyPassword, cleanText, validEmail, asyncRoute };
