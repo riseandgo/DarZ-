@@ -14,12 +14,12 @@ const BUILTIN_PAGES = [
   ["support", "Support"], ["products", "Products"]
 ];
 
-function createPostgresAdminContentRoutes({ pool, auth }) {
+function createPostgresAdminContentRoutes({ pool, auth, protect = true }) {
   if (!pool || typeof pool.query !== "function") throw new TypeError("A PostgreSQL pool is required.");
   if (!auth || typeof auth.requireOwner !== "function") throw new TypeError("PostgreSQL owner middleware is required.");
 
   const router = express.Router();
-  router.use(auth.requireOwner);
+  if (protect) router.use(auth.requireOwner);
 
   const now = () => new Date().toISOString().replace("T", " ").slice(0, 19);
   const bad = (res, message, status = 400) => res.status(status).json({ error: message });
