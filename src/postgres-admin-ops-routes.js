@@ -147,6 +147,7 @@ function createPostgresAdminOpsRoutes({ pool, auth, uploadDir }) {
     const result = await pool.query("SELECT * FROM media WHERE id=$1", [idOf(req)]);
     const item = result.rows[0];
     if (!item) return bad(res, "File not found.", 404);
+    if (!/^[a-f0-9]{32}\.(png|jpg|gif|webp)$/i.test(item.filename)) return bad(res, "This media record has an invalid file name.", 500);
     const usedBy = await imageUsage(item.filename);
     if (usedBy.length) return bad(res, `This image is still used by: ${usedBy.join(", ")}. Remove it from there first.`, 409);
     await pool.query("DELETE FROM media WHERE id=$1", [item.id]);
