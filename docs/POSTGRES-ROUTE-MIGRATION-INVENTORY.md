@@ -1,6 +1,6 @@
 # PostgreSQL route migration inventory
 
-Status: no application business-data routes have been switched to PostgreSQL. PostgreSQL session storage is wired for hosted production; the asynchronous PostgreSQL auth data layer is implemented but not yet connected to Express.
+Status: no application business-data routes have been switched to PostgreSQL. PostgreSQL session storage is wired for hosted production; a PostgreSQL-backed Express auth router and middleware module now exist, but are deliberately not wired into the running app until all user/role lookups share PostgreSQL.
 Target branch: `ethio-deploy-prep`.
 
 ## Why authentication cannot be switched in isolation
@@ -10,7 +10,9 @@ The current auth middleware is synchronous because it calls better-sqlite3. Post
 ## Completed PostgreSQL groundwork
 
 - `src/postgres-store.js` provides an injected async query/transaction boundary.
-- `src/postgres-auth-store.js` provides async user lookup, customer creation, race-safe first-owner creation, and non-destructive environment bootstrap.
+- `src/postgres-auth-store.js` provides async user lookup, owner existence checks, customer creation, race-safe first-owner creation, and non-destructive environment bootstrap.
+- `src/postgres-auth.js` provides an opt-in async Express auth router, session regeneration, scrypt password verification, rate limits, CSRF token endpoint, async auth/owner middleware, and environment owner bootstrap. It is not yet imported by `server.js`.
+- `scripts/test-postgres-auth.js` exercises password compatibility and the PostgreSQL Express registration/login/current-user handlers; run with `npm run test:postgres-auth`.
 - `scripts/test-postgres-auth-store.js` tests those auth-store behaviors without requiring a live database.
 - `src/session-store.js` uses PostgreSQL sessions when `DATABASE_URL` exists and a persistent SQLite session store locally.
 - PostgreSQL schema, SQLite export, and guarded import tooling exist, but have not been rehearsed against a real hosted database.
@@ -51,7 +53,7 @@ The current auth middleware is synchronous because it calls better-sqlite3. Post
 ## Recommended migration sequence
 
 1. Finish schema parity and data-export/import tooling.
-2. Migrate async authentication, role middleware, and the owner-only page gate as one coherent change.
+2. Integrate and test the new async auth module with the owner-only page gate and route-level identity lookups as one coherent change.
 3. Migrate public routes and verify customer account/configuration/enquiry flows.
 4. Migrate admin routes in logical groups, preserving transactions and owner-only access.
 5. Migrate checkout and webhooks with PostgreSQL integration tests for concurrency and idempotency.
