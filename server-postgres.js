@@ -75,9 +75,9 @@ const adminRoutes = createPostgresAdminRoutes({
 const checkout = createPostgresCheckout({ pool: appPool, auth });
 
 // Stripe needs untouched request bytes for signature verification.
-app.post("/webhooks/stripe", express.raw({ type: "application/json" }), checkout.handleStripeWebhook);
+app.post("/webhooks/stripe", express.raw({ type: "application/json" }), asyncRoute(checkout.handleStripeWebhook));
 app.use(express.json({ limit: "256kb" }));
-app.post("/webhooks/printful/:secret", checkout.handlePrintfulWebhook);
+app.post("/webhooks/printful/:secret", asyncRoute(checkout.handlePrintfulWebhook));
 
 app.use(session({
   name: "DarZ.sid", secret: process.env.SESSION_SECRET, resave: false, saveUninitialized: false,
