@@ -11,6 +11,10 @@ try {
   }
 } catch { /* no .env file: fine */ }
 
+if (process.env.NODE_ENV === "production") {
+  throw new Error("The SQLite runtime is blocked in production. Use the PostgreSQL runtime only after the deployment readiness blockers are cleared.");
+}
+
 const express = require("express");
 const session = require("express-session");
 const { createSessionStore } = require("./src/session-store");
