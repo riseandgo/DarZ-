@@ -10,10 +10,11 @@ const { createPostgresPrintfulRoutes } = require("./postgres-printful-routes");
 
 function createPostgresAdminRoutes({ pool, auth, uploadDir, publicDir, dataDir }) {
   const router = express.Router();
-  router.use(createPostgresAdminContentRoutes({ pool, auth }));
-  router.use(createPostgresAdminOpsRoutes({ pool, auth, uploadDir }));
-  router.use(createPostgresAdminCodeRoutes({ auth, publicDir, dataDir }));
-  router.use(createPostgresPrintfulRoutes({ pool, auth, uploadDir }));
+  router.use(auth.requireOwner);
+  router.use(createPostgresAdminContentRoutes({ pool, auth, protect: false }));
+  router.use(createPostgresAdminOpsRoutes({ pool, auth, uploadDir, protect: false }));
+  router.use(createPostgresAdminCodeRoutes({ auth, publicDir, dataDir, protect: false }));
+  router.use(createPostgresPrintfulRoutes({ pool, auth, uploadDir, protect: false }));
   return router;
 }
 
