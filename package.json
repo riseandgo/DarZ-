@@ -9,7 +9,8 @@
     "dev": "NODE_ENV=development node server.js",
     "test": "node scripts/smoke-test.js",
     "make-owner": "node scripts/make-owner.js",
-    "test:postgres-store": "node scripts/test-postgres-store.js"
+    "test:postgres-store": "node scripts/test-postgres-store.js",
+    "export:sqlite": "node scripts/export-sqlite.js"
   },
   "engines": {
     "node": ">=20"
