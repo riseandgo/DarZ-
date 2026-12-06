@@ -79,7 +79,6 @@ function createPostgresAdminCodeRoutes({ auth, pool, publicDir, protect = true }
   router.get("/code/files", asyncRoute(async (req, res) => {
     const files = listDiskCodeFiles();
     const overrides = await pool.query("SELECT path,octet_length(content)::int AS size,updated_at FROM code_studio_files");
-    const byPath = new Map(overrides.rows.map(row => [row.path, row]));
     const merged = new Map(files.map(file => [file.path, file]));
     for (const row of overrides.rows) {
       const existing = merged.get(row.path);
