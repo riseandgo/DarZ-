@@ -11,7 +11,9 @@
     "make-owner": "node scripts/make-owner.js",
     "test:postgres-store": "node scripts/test-postgres-store.js",
     "export:sqlite": "node scripts/export-sqlite.js",
-    "test:postgres-import": "node scripts/test-postgres-import.js"
+    "test:postgres-import": "node scripts/test-postgres-import.js",
+    "apply:postgres-schema": "node scripts/apply-postgres-schema.js",
+    "import:postgres": "node scripts/import-postgres.js"
   },
   "engines": {
     "node": ">=20"
