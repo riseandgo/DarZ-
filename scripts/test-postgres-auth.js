@@ -139,7 +139,7 @@ function findRoute(router, method, path) {
   );
   assert.equal(ownerPassed, true);
 
-  console.log("PostgreSQL Express authentication tests: 19 assertions passed, 0 failed");
+  console.log("PostgreSQL Express authentication tests: 20 assertions passed, 0 failed");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
