@@ -154,7 +154,7 @@ function createPostgresAuth(pool) {
       throw new Error("OWNER_EMAIL or OWNER_PASSWORD is invalid; owner bootstrap was not attempted.");
     }
     const result = await store.createOwnerFromEnvironment({
-      name: cleanText(process.env.OWNER_NAME || "DarZ Owner", 100),
+      name: cleanText(process.env.OWNER_NAME, 100) || "DarZ Owner",
       email,
       passwordHash: hashPassword(process.env.OWNER_PASSWORD)
     });
