@@ -21,11 +21,15 @@ Run the isolated code tests:
 ```bash
 npm run test:postgres-store
 npm run test:postgres-auth-store
+npm run test:postgres-auth
+npm run test:postgres-public-routes
+npm run test:postgres-admin-content
+npm run test:postgres-admin-ops
 npm run test:postgres-import
 npm run test:session-store
 ```
 
-These tests do not require a live PostgreSQL server. They test the injected store contracts and safety behavior, not real-server compatibility.
+These tests do not require a live PostgreSQL server. The auth, public-route, and admin-route suites use mocked PostgreSQL pools; they test query wiring and route behavior, not real-server compatibility. A separate real-PostgreSQL integration rehearsal is still required.
 
 ## 3. Create a fresh, empty PostgreSQL database
 
@@ -69,6 +73,10 @@ The existing SQLite database remains the source of truth until all application r
 - `npm run export:sqlite` — read-only export; does not require PostgreSQL.
 - `npm run test:postgres-store` — unit tests for the injected async store.
 - `npm run test:postgres-auth-store` — unit tests for PostgreSQL user/auth data access.
+- `npm run test:postgres-auth` — mocked Express auth route, password, CSRF, and owner-middleware tests.
+- `npm run test:postgres-public-routes` — mocked public API route tests.
+- `npm run test:postgres-admin-content` — mocked owner product/page route tests.
+- `npm run test:postgres-admin-ops` — mocked owner dashboard/media/visual-edit/customer/enquiry/settings route tests.
 - `npm run test:postgres-import` — mocked importer safety tests.
 - `npm run apply:postgres-schema` — requires `pg` and `DATABASE_URL`; fresh empty target only.
 - `npm run import:postgres -- <export-file>` — requires `pg`, `DATABASE_URL`, baseline schema already applied, and a private export file.
