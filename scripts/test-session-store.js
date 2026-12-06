@@ -52,6 +52,27 @@ function testProductionRequiresDatabaseUrl() {
   );
 }
 
+function testPostgresStoreAcceptsSharedApplicationPool() {
+  const sharedPool = { on() {} };
+  let storeOptions;
+  class FakePgStore {
+    constructor(options) { storeOptions = options; }
+  }
+  class UnexpectedPool {
+    constructor() { throw new Error("A second PostgreSQL pool must not be created."); }
+  }
+  const result = createSessionStore({
+    session: fakeSession,
+    env: { NODE_ENV: "production", DATABASE_URL: "postgres://example.invalid/darz" },
+    pool: sharedPool,
+    Pool: UnexpectedPool,
+    connectPgSimple() { return FakePgStore; }
+  });
+  assert.equal(result.pool, sharedPool);
+  assert.equal(storeOptions.pool, sharedPool);
+  assert.equal(result.store instanceof FakePgStore, true);
+}
+
 function testPostgresStoreUsesSharedPoolAndCreatesDedicatedTable() {
   let poolOptions, poolErrorHandler, storeOptions, suppliedSession;
   class FakePool {
@@ -87,6 +108,7 @@ function testPostgresStoreUsesSharedPoolAndCreatesDedicatedTable() {
 const tests = [
   ["development sessions persist in SQLite across store restarts", testDevelopmentUsesPersistentSqliteStore],
   ["production refuses to start without DATABASE_URL", testProductionRequiresDatabaseUrl],
+  ["PostgreSQL sessions accept the shared application pool", testPostgresStoreAcceptsSharedApplicationPool],
   ["PostgreSQL sessions use a pooled connection and dedicated table", testPostgresStoreUsesSharedPoolAndCreatesDedicatedTable]
 ];
 
