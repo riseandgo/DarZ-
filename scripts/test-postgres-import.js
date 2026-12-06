@@ -53,7 +53,7 @@ function fakePool({ preexisting = {} } = {}) {
   await assert.rejects(importSqliteExport(invalidPool.pool, invalid), /table list/);
   assert.equal(invalidPool.calls.length, 0);
 
-  console.log("PostgreSQL import tests: 8 passed, 0 failed");
+  console.log("PostgreSQL import tests: 12 assertions passed, 0 failed");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
