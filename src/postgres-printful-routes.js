@@ -4,16 +4,12 @@
 // server-side; imported variants and local media metadata are stored in PG.
 const express = require("express");
 const crypto = require("node:crypto");
-const fs = require("node:fs");
-const path = require("node:path");
 const { asyncRoute } = require("./postgres-auth");
 const C = require("./content");
 
-function createPostgresPrintfulRoutes({ pool, auth, uploadDir, protect = true }) {
+function createPostgresPrintfulRoutes({ pool, auth, protect = true }) {
   if (!pool || typeof pool.query !== "function" || typeof pool.connect !== "function") throw new TypeError("A PostgreSQL pool is required.");
   if (!auth || typeof auth.requireOwner !== "function") throw new TypeError("PostgreSQL owner middleware is required.");
-  if (!uploadDir) throw new TypeError("An upload directory is required.");
-  fs.mkdirSync(uploadDir, { recursive: true });
 
   const router = express.Router();
   if (protect) router.use(auth.requireOwner);
@@ -94,18 +90,14 @@ function createPostgresPrintfulRoutes({ pool, auth, uploadDir, protect = true })
     if (Number(response.headers.get("content-length") || 0) > 8 * 1024 * 1024) return "";
     const bytes = Buffer.from(await response.arrayBuffer());
     if (!bytes.length || bytes.length > 8 * 1024 * 1024) return "";
+    const usedResult = await pool.query("SELECT COALESCE(SUM(size),0)::bigint AS used FROM media WHERE content IS NOT NULL");
+    const usedBytes = Number(usedResult.rows[0]?.used || 0);
+    if (usedBytes + bytes.length > 256 * 1024 * 1024) throw new Error("DarZ's included media storage is full. Remove unused images before importing more.");
     const filename = crypto.randomBytes(16).toString("hex") + "." + ext;
-    const absolute = path.join(uploadDir, filename);
-    fs.writeFileSync(absolute, bytes, { flag: "wx", mode: 0o600 });
-    try {
-      await pool.query(
-        "INSERT INTO media (filename,original_name,mime,size) VALUES ($1,$2,$3,$4)",
-        [filename, String(label || (kind === "mockup" ? "DarZ Printful mockup" : "Printful product image")).slice(0, 100), type, bytes.length]
-      );
-    } catch (error) {
-      try { fs.unlinkSync(absolute); } catch {}
-      throw error;
-    }
+    await pool.query(
+      "INSERT INTO media (filename,original_name,mime,size,content) VALUES ($1,$2,$3,$4,$5)",
+      [filename, String(label || (kind === "mockup" ? "DarZ Printful mockup" : "Printful product image")).slice(0, 100), type, bytes.length, bytes]
+    );
     return "/uploads/" + filename;
   }
 
