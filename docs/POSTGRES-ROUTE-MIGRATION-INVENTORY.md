@@ -19,6 +19,8 @@ The current auth middleware is synchronous because it calls better-sqlite3. Post
 - `scripts/test-postgres-admin-content-routes.js` covers owner content route registration, product listing/creation, page creation, and safe archive behavior; run with `npm run test:postgres-admin-content`.
 - `src/postgres-admin-ops-routes.js` adds PostgreSQL dashboard counts, media upload/list/delete, visual editor draft/publish/history with transaction boundaries, customer management, enquiry management, and settings routes.
 - `scripts/test-postgres-admin-ops-routes.js` covers image validation, visual HTML sanitization, owner user listing, enquiry updates, visual-edit transactions, and settings writes; run with `npm run test:postgres-admin-ops`.
+- `src/postgres-admin-code-routes.js` ports the filesystem-only Code Studio API to PostgreSQL owner middleware while retaining safe path validation, size limits, symlink checks, content hashes, atomic saves, and file backups.
+- `scripts/test-postgres-admin-code-routes.js` tests Code Studio listing, reading, safe paths, backup history, restore, and stale-write rejection; run with `npm run test:postgres-admin-code`.
 - `scripts/test-postgres-auth-store.js` tests those auth-store behaviors without requiring a live database.
 - `src/session-store.js` uses PostgreSQL sessions when `DATABASE_URL` exists and a persistent SQLite session store locally.
 - PostgreSQL schema, SQLite export, and guarded import tooling exist, but have not been rehearsed against a real hosted database.
@@ -30,7 +32,7 @@ The current auth middleware is synchronous because it calls better-sqlite3. Post
 - The existing `src/admin-routes.js` remains the active SQLite router and applies `router.use(requireOwner)` to the entire owner API.
 - `src/postgres-admin-content-routes.js` contains the PostgreSQL owner-only product and page CRUD/publish/archive routes.
 - `src/postgres-admin-ops-routes.js` contains the PostgreSQL operational routes for dashboard, media, visual edits, customers, enquiries, and settings.
-- Neither new admin router is mounted in the server yet. Printful and Code Studio are still outstanding.
+- The product/page, operations, and Code Studio routers are not mounted in the server yet. Printful integration routes are still outstanding.
 - Contains a large number of synchronous database operations (approximately 69 `db.prepare()` call sites in the audited version).
 - Contains multi-statement transactions for Printful product import/refresh and visual-edit save/publish.
 - Uses SQLite-specific behavior including `lastInsertRowid`, `INSERT OR IGNORE`, and better-sqlite3 transaction wrappers.
@@ -65,7 +67,7 @@ The current auth middleware is synchronous because it calls better-sqlite3. Post
 1. Finish schema parity and data-export/import tooling.
 2. Integrate and test the new async auth module with the owner-only page gate and route-level identity lookups as one coherent change.
 3. Integrate the PostgreSQL public router and verify customer account/configuration/enquiry flows alongside the new async auth module.
-4. Integrate the PostgreSQL product/page and operations admin routers, then migrate the remaining Printful and Code Studio features while preserving owner-only access and transaction boundaries.
+4. Integrate the PostgreSQL product/page, operations, and Code Studio admin routers, then migrate the remaining Printful features while preserving owner-only access and transaction boundaries.
 5. Migrate checkout and webhooks with PostgreSQL integration tests for concurrency and idempotency.
 6. Run the entire app against a disposable PostgreSQL database before importing production data.
 7. Only after all application paths pass, rehearse data import and plan hosting cutover.
