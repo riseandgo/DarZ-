@@ -32,7 +32,7 @@ const ADMIN_DIR = path.join(ROOT, "admin");
 
 const PROD = process.env.NODE_ENV === "production";
 if (PROD) {
-  throw new Error("PostgreSQL production startup is blocked until DarZ media and Code Studio files use durable storage. See docs/ETHIODEPLOY-READINESS.md.");
+  throw new Error("PostgreSQL production startup is intentionally disabled until real-database, media migration, payment/webhook, and hosting checks pass. See docs/ETHIODEPLOY-READINESS.md.");
 }
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "0.0.0.0";
