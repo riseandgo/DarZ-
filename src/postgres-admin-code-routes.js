@@ -21,13 +21,13 @@ function cleanCodePath(value) {
   return parts.join("/");
 }
 
-function createPostgresAdminCodeRoutes({ auth, publicDir, dataDir }) {
+function createPostgresAdminCodeRoutes({ auth, publicDir, dataDir, protect = true }) {
   if (!auth || typeof auth.requireOwner !== "function") throw new TypeError("PostgreSQL owner middleware is required.");
   if (!publicDir || !dataDir) throw new TypeError("Public and data directories are required.");
   const codeRoot = path.resolve(publicDir);
   const backupsDir = path.join(dataDir, "code-studio-backups");
   const router = express.Router();
-  router.use(auth.requireOwner);
+  if (protect) router.use(auth.requireOwner);
 
   function resolveCodeFile(relativePath) {
     const clean = cleanCodePath(relativePath);
