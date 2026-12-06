@@ -33,6 +33,10 @@ References:
 - https://ethiodeploy.com/free-postgres-hosting
 - https://ethiodeploy.com/terms
 
+## Database migration audit
+
+A source-level audit is recorded in [ETHIODEPLOY-DATABASE-MIGRATION.md](./ETHIODEPLOY-DATABASE-MIGRATION.md). It confirms 116 synchronous `db.prepare()` call sites, 8 `db.exec()` calls and 4 synchronous transaction blocks across the five database-consuming modules, plus 13 application tables and a separate SQLite session store. This confirms the migration requires deliberate asynchronous refactoring and integration tests; it is not a safe one-file driver replacement.
+
 ## Blocking work before deployment
 
 1. **Database migration (major):** replace the direct better-sqlite3 API with a deliberate database layer backed by PostgreSQL. This is not a connection-string-only change: current code uses SQLite prepared statements, `? ` placeholders, `.run()`/`.get()`/`.all()`, `lastInsertRowid`, `INSERT OR IGNORE`, `ON CONFLICT`, SQLite PRAGMA, SQLite DDL, and SQLite-specific SQL functions. Preserve IDs, password hashes, product data, pages, visual edits, settings, checkout quotes, orders and Printful mappings. Build an export/import utility and verify row counts and foreign keys before cutover.
