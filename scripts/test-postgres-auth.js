@@ -70,6 +70,20 @@ function findRoute(router, method, path) {
   const auth = createPostgresAuth(fake.pool);
   assert.equal(typeof auth.router, "function");
   assert.equal(await auth.currentUser({ session: {} }), null);
+  let csrfStatus = 0;
+  auth.csrf(
+    { method: "POST", get() { return ""; }, session: {} },
+    { status(code) { csrfStatus = code; return this; }, json() { return this; } },
+    () => { throw new Error("CSRF middleware should reject a missing token"); }
+  );
+  assert.equal(csrfStatus, 403);
+  let csrfPassed = false;
+  auth.csrf(
+    { method: "POST", get() { return "token-value"; }, session: { csrfToken: "token-value" } },
+    {},
+    () => { csrfPassed = true; }
+  );
+  assert.equal(csrfPassed, true);
 
   const register = findRoute(auth.router, "post", "/auth/register");
   const req = {
@@ -139,7 +153,7 @@ function findRoute(router, method, path) {
   );
   assert.equal(ownerPassed, true);
 
-  console.log("PostgreSQL Express authentication tests: 20 assertions passed, 0 failed");
+  console.log("PostgreSQL Express authentication tests: 22 assertions passed, 0 failed");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
