@@ -27,7 +27,6 @@ const { createCodeOverrideMiddleware } = require("./src/postgres-admin-code-rout
 const { createPostgresCheckout } = require("./src/postgres-checkout");
 
 const ROOT = __dirname;
-const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT, "data");
 const PUBLIC_DIR = path.join(ROOT, "public");
 const ADMIN_DIR = path.join(ROOT, "admin");
 
