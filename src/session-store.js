@@ -1,10 +1,15 @@
+"use strict";
+
+const path = require("node:path");
+const { createSqliteSessionStore } = require("./sqlite-session-store");
+
 function createSessionStore({
   session,
   env = process.env,
   Pool,
   connectPgSimple
 }) {
-  if (!session || typeof session.MemoryStore !== "function") {
+  if (!session || typeof session.Store !== "function") {
     throw new TypeError("An express-session module is required.");
   }
 
@@ -13,10 +18,13 @@ function createSessionStore({
     if (env.NODE_ENV === "production") {
       throw new Error("DATABASE_URL is required in production for persistent sessions.");
     }
+    const filename = env.DB_PATH
+      ? path.resolve(env.DB_PATH)
+      : require("./db").DB_PATH;
     return {
-      store: new session.MemoryStore(),
+      store: createSqliteSessionStore(session, filename),
       pool: null,
-      kind: "memory"
+      kind: "sqlite"
     };
   }
 
@@ -30,7 +38,6 @@ function createSessionStore({
   });
 
   pool.on?.("error", error => {
-    // Do not log connection strings or credentials.
     console.error("Unexpected PostgreSQL session-pool error:", error.message);
   });
 
