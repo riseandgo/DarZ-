@@ -1,0 +1,175 @@
+// PostgreSQL-native DarZ runtime. Use with a migrated PostgreSQL database only:
+// npm run start:postgres
+"use strict";
+
+const fs = require("node:fs");
+const path = require("node:path");
+const crypto = require("node:crypto");
+
+// Local development convenience; real environment variables always win.
+try {
+  for (const line of fs.readFileSync(path.join(__dirname, ".env"), "utf8").split(/\r?\n/)) {
+    const match = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/i);
+    if (match && !line.trim().startsWith("#") && process.env[match[1]] === undefined) {
+      process.env[match[1]] = match[2].replace(/^["']|["']$/g, "");
+    }
+  }
+} catch { /* No local .env file is fine. */ }
+
+const express = require("express");
+const session = require("express-session");
+const helmet = require("helmet");
+const { Pool } = require("pg");
+const { createSessionStore } = require("./src/session-store");
+const { createPostgresAuth } = require("./src/postgres-auth");
+const { createPostgresPublicRoutes } = require("./src/postgres-public-routes");
+const { createPostgresAdminRoutes } = require("./src/postgres-admin-routes");
+const { createPostgresCheckout } = require("./src/postgres-checkout");
+
+const ROOT = __dirname;
+const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT, "data");
+const UPLOAD_DIR = process.env.UPLOAD_DIR ? path.resolve(process.env.UPLOAD_DIR) : path.join(DATA_DIR, "uploads");
+const PUBLIC_DIR = path.join(ROOT, "public");
+const ADMIN_DIR = path.join(ROOT, "admin");
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+
+const PROD = process.env.NODE_ENV === "production";
+const PORT = Number(process.env.PORT || 3000);
+const HOST = process.env.HOST || "0.0.0.0";
+if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required for the PostgreSQL DarZ runtime.");
+if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) {
+  throw new Error("Set SESSION_SECRET to a random value of at least 32 characters.");
+}
+
+const appPool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  max: Number(process.env.PG_POOL_MAX || 8),
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 5000,
+  statement_timeout: 20000
+});
+appPool.on("error", error => console.error("Unexpected PostgreSQL pool error:", error.message));
+
+const { store: sessionStore, kind: sessionStoreKind } = createSessionStore({
+  session, pool: appPool
+});
+
+const app = express();
+if (process.env.TRUST_PROXY) {
+  app.set("trust proxy", process.env.TRUST_PROXY === "true" ? 1 : process.env.TRUST_PROXY);
+}
+app.disable("x-powered-by");
+app.use(helmet({
+  contentSecurityPolicy: { directives: {
+    defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+    fontSrc: ["'self'", "https://fonts.gstatic.com"], imgSrc: ["'self'", "data:", "https://files.cdn.printful.com"],
+    connectSrc: ["'self'"], frameSrc: ["'self'"], frameAncestors: ["'self'"], objectSrc: ["'none'"],
+    baseUri: ["'self'"], formAction: ["'self'"], upgradeInsecureRequests: PROD ? [] : null
+  } }
+}));
+
+const auth = createPostgresAuth(appPool);
+const publicRoutes = createPostgresPublicRoutes({ pool: appPool, auth });
+const adminRoutes = createPostgresAdminRoutes({
+  pool: appPool, auth, uploadDir: UPLOAD_DIR, publicDir: PUBLIC_DIR, dataDir: DATA_DIR
+});
+const checkout = createPostgresCheckout({ pool: appPool, auth });
+
+// Stripe needs untouched request bytes for signature verification.
+app.post("/webhooks/stripe", express.raw({ type: "application/json" }), checkout.handleStripeWebhook);
+app.use(express.json({ limit: "256kb" }));
+app.post("/webhooks/printful/:secret", checkout.handlePrintfulWebhook);
+
+app.use(session({
+  name: "DarZ.sid", secret: process.env.SESSION_SECRET, resave: false, saveUninitialized: false,
+  store: sessionStore,
+  cookie: { httpOnly: true, sameSite: "lax", secure: PROD, maxAge: 1000 * 60 * 60 * 8 }
+}));
+
+app.use("/api", auth.csrf);
+app.use("/api", checkout.router);
+app.use("/api", auth.router);
+app.use("/api/owner", adminRoutes);
+app.use("/api", publicRoutes);
+app.use("/api", (req, res) => res.status(404).json({ error: "Not found." }));
+
+app.use("/uploads", express.static(UPLOAD_DIR, {
+  maxAge: "7d", dotfiles: "ignore", index: false,
+  setHeaders: response => response.setHeader("Content-Disposition", "inline")
+}));
+
+const ownerPage = auth.asyncRoute(async (req, res, next) => {
+  res.set("Cache-Control", "no-store, private");
+  res.vary("Cookie");
+  const user = await auth.currentUser(req);
+  const isPageRequest = req.path === "/" || req.path.endsWith(".html");
+  if (user && user.role !== "owner") return res.status(403).end();
+  if (!user) {
+    if (isPageRequest) return res.redirect(302, "/account?next=admin");
+    return res.status(404).end();
+  }
+  next();
+});
+app.get("/owner", (req, res) => res.redirect("/admin"));
+app.use("/admin", ownerPage, express.static(ADMIN_DIR, {
+  index: "index.html", extensions: ["html"],
+  setHeaders: response => response.setHeader("Cache-Control", "no-store")
+}));
+
+app.use(express.static(PUBLIC_DIR, { extensions: ["html"], index: "index.html" }));
+app.get("*", (req, res) => res.sendFile(path.join(PUBLIC_DIR, "index.html")));
+
+app.use((error, req, res, next) => {
+  if (error.type === "entity.too.large") return res.status(413).json({ error: "That is too large to upload or save." });
+  if (error.type === "entity.parse.failed") return res.status(400).json({ error: "Invalid request." });
+  console.error(error);
+  res.status(500).json({ error: "Server error. Please try again." });
+});
+
+async function verifyPostgresSchema() {
+  await appPool.query("SELECT 1");
+  const required = [
+    "users", "enquiries", "configurations", "products", "pages", "media",
+    "visual_edits", "visual_edit_revisions", "settings", "archived_builtin_pages",
+    "printful_product_links", "checkout_quotes", "orders", "darz_schema_migrations"
+  ];
+  const result = await appPool.query(
+    "SELECT table_name FROM information_schema.tables WHERE table_schema=current_schema() AND table_name=ANY($1::text[])",
+    [required]
+  );
+  const present = new Set(result.rows.map(row => row.table_name));
+  const missing = required.filter(table => !present.has(table));
+  if (missing.length) throw new Error("PostgreSQL schema is incomplete. Missing tables: " + missing.join(", "));
+  const version = await appPool.query("SELECT version FROM darz_schema_migrations WHERE version=1");
+  if (!version.rows.length) throw new Error("PostgreSQL baseline migration version 1 has not been applied.");
+}
+
+let server;
+let stopping = false;
+async function start() {
+  await verifyPostgresSchema();
+  await auth.bootstrapOwnerFromEnv();
+  server = app.listen(PORT, HOST, () => {
+    console.log(`DarZ PostgreSQL website running at http://${HOST}:${PORT}`);
+    console.log(`Application database: PostgreSQL; session store: ${sessionStoreKind}`);
+  });
+}
+async function shutdown(signal) {
+  if (stopping) return;
+  stopping = true;
+  console.log(`${signal} received; shutting down DarZ PostgreSQL runtime.`);
+  if (server) {
+    await new Promise(resolve => server.close(resolve));
+  }
+  try { await appPool.end(); }
+  catch (error) { console.error("Error closing PostgreSQL pool:", error.message); }
+  process.exit(0);
+}
+process.once("SIGTERM", () => shutdown("SIGTERM"));
+process.once("SIGINT", () => shutdown("SIGINT"));
+
+start().catch(async error => {
+  console.error("DarZ PostgreSQL startup failed:", error.message);
+  try { await appPool.end(); } catch {}
+  process.exitCode = 1;
+});
