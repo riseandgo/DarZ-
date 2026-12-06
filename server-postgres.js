@@ -97,9 +97,17 @@ app.use("/api/owner", adminRoutes);
 app.use("/api", publicRoutes);
 app.use("/api", (req, res) => res.status(404).json({ error: "Not found." }));
 
-app.use("/uploads", express.static(UPLOAD_DIR, {
-  maxAge: "7d", dotfiles: "ignore", index: false,
-  setHeaders: response => response.setHeader("Content-Disposition", "inline")
+app.get("/uploads/:filename", asyncRoute(async (req, res) => {
+  const filename = String(req.params.filename || "");
+  if (!/^[a-f0-9]{32}\.(png|jpg|gif|webp)$/i.test(filename)) return res.status(404).end();
+  const result = await appPool.query("SELECT mime,content FROM media WHERE filename=$1 LIMIT 1", [filename]);
+  const media = result.rows[0];
+  if (!media || !Buffer.isBuffer(media.content) || !media.content.length) return res.status(404).end();
+  const allowedTypes = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+  res.set("Cache-Control", "public, max-age=604800, immutable");
+  res.set("X-Content-Type-Options", "nosniff");
+  res.set("Content-Disposition", "inline");
+  res.type(allowedTypes.has(media.mime) ? media.mime : "application/octet-stream").send(media.content);
 }));
 
 const ownerPage = asyncRoute(async (req, res, next) => {
