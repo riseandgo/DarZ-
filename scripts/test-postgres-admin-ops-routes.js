@@ -17,6 +17,8 @@ function fakePool() {
       if (sql.startsWith("SELECT u.id,u.name")) return { rows: [{ id: 2, name: "Customer", email: "customer@example.com", role: "customer", enquiries: 1, configurations: 2 }] };
       if (sql.startsWith("UPDATE enquiries")) return { rowCount: 1, rows: [] };
       if (sql.startsWith("SELECT * FROM media")) return { rows: [] };
+      if (sql.startsWith("SELECT COALESCE(SUM(size),0)::bigint AS used")) return { rows: [{ used: "0" }] };
+      if (sql.startsWith("INSERT INTO media")) return { rows: [{ id: 42 }], rowCount: 1 };
       if (sql.startsWith("SELECT * FROM enquiries")) return { rows: [] };
       if (sql.startsWith("SELECT id,content_json")) return { rows: [] };
       if (sql.includes("COUNT(*)::int")) return { rows: [{ c: 1 }] };
@@ -58,6 +60,18 @@ function handler(router, method, routePath) {
     const router = createPostgresAdminOpsRoutes({ pool, auth, uploadDir });
     let response;
 
+    const upload = handler(router, "post", "/media");
+    const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0, 0]);
+    let uploadStatus = 0;
+    await upload(
+      { body: pngBytes, get() { return "darz-test.png"; } },
+      { status(code) { uploadStatus = code; return this; }, json(body) { response = body; return this; } },
+      error => { if (error) throw error; }
+    );
+    assert.equal(uploadStatus, 201);
+    assert.match(response.media.url, /^\/uploads\/[a-f0-9]{32}\.png$/);
+    assert.deepEqual(pool.calls.find(call => call.sql.startsWith("INSERT INTO media")).values[4], pngBytes);
+
     const settings = handler(router, "get", "/settings");
     await settings({}, { json(body) { response = body; return this; } }, error => { if (error) throw error; });
     assert.equal(response.settings.slogan, "So smooth you can see the starz");
@@ -94,7 +108,7 @@ function handler(router, method, routePath) {
     assert.equal(response.message, "Settings saved.");
     assert.ok(pool.clientCalls.some(call => call.sql.startsWith("INSERT INTO settings")));
 
-    console.log("PostgreSQL admin operations-route tests: 19 assertions passed, 0 failed");
+    console.log("PostgreSQL admin operations-route tests: 23 assertions passed, 0 failed");
   } finally {
     fs.rmSync(uploadDir, { recursive: true, force: true });
   }
