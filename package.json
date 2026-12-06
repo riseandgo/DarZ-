@@ -11,6 +11,7 @@
     "make-owner": "node scripts/make-owner.js",
     "test:postgres-store": "node scripts/test-postgres-store.js",
     "test:postgres-auth-store": "node scripts/test-postgres-auth-store.js",
+    "test:postgres-auth": "node scripts/test-postgres-auth.js",
     "export:sqlite": "node scripts/export-sqlite.js",
     "test:postgres-import": "node scripts/test-postgres-import.js",
     "apply:postgres-schema": "node scripts/apply-postgres-schema.js",
