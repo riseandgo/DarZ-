@@ -28,6 +28,7 @@ npm run test:postgres-admin-ops
 npm run test:postgres-admin-code
 npm run test:postgres-printful
 npm run test:postgres-checkout
+npm run test:postgres-checkout-idempotency
 npm run test:postgres-routes
 npm run test:postgres-import
 npm run test:session-store
@@ -84,6 +85,7 @@ The existing SQLite database remains the source of truth until all application r
 - `npm run test:postgres-admin-code` — filesystem Code Studio route tests using temporary directories.
 - `npm run test:postgres-printful` — mocked Printful route validation and missing-token tests; no live Printful calls.
 - `npm run test:postgres-checkout` — mocked checkout/order/webhook tests; no live Stripe, Printful, or address-verification calls.
+- `npm run test:postgres-checkout-idempotency` — concurrent duplicate Stripe webhook test proving one Printful create request in the mocked transaction model.
 - `npm run test:postgres-routes` — runs all current PostgreSQL auth/public/admin route unit suites together.
 - `npm run test:postgres-import` — mocked importer safety tests.
 - `npm run apply:postgres-schema` — requires `pg` and `DATABASE_URL`; fresh empty target only.
