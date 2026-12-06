@@ -66,7 +66,8 @@ The existing SQLite database remains the source of truth until all application r
 
 - `npm run check:postgres` — Node syntax checks for the PostgreSQL server and all new route modules.
 - `npm run test:postgres` — combined syntax, store, route, import, and session test suite (mocked; no live PostgreSQL).
-- `npm run start:postgres` — starts the opt-in PostgreSQL-native runtime; requires a migrated database and all production environment secrets.
+- `npm run start:postgres` — starts the opt-in PostgreSQL-native runtime in non-production/staging mode; it intentionally refuses `NODE_ENV=production` until durable media and Code Studio storage are implemented.
+- `npm start` — remains the local SQLite runtime and intentionally refuses `NODE_ENV=production`.
 - `npm run export:sqlite` — read-only export; does not require PostgreSQL.
 - `npm run test:postgres-store` — unit tests for the injected async store.
 - `npm run test:postgres-auth-store` — unit tests for PostgreSQL user/auth data access.
