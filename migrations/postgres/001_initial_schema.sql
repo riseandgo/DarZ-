@@ -3,6 +3,7 @@
 -- IDs use BY DEFAULT identity so the SQLite import can preserve existing numeric IDs.
 -- Text JSON and timestamp fields intentionally retain current application representations.
 -- This file does not migrate data and must not be applied to a live database.
+-- Schema reconciled against src/db.js and src/checkout.js, including additive columns.
 
 BEGIN;
 
