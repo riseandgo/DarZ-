@@ -94,7 +94,7 @@ function handler(router, method, routePath) {
     assert.equal(response.message, "Settings saved.");
     assert.ok(pool.clientCalls.some(call => call.sql.startsWith("INSERT INTO settings")));
 
-    console.log("PostgreSQL admin operations-route tests: 14 assertions passed, 0 failed");
+    console.log("PostgreSQL admin operations-route tests: 19 assertions passed, 0 failed");
   } finally {
     fs.rmSync(uploadDir, { recursive: true, force: true });
   }
