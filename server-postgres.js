@@ -33,6 +33,9 @@ const ADMIN_DIR = path.join(ROOT, "admin");
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 const PROD = process.env.NODE_ENV === "production";
+if (PROD) {
+  throw new Error("PostgreSQL production startup is blocked until DarZ media and Code Studio files use durable storage. See docs/ETHIODEPLOY-READINESS.md.");
+}
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "0.0.0.0";
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required for the PostgreSQL DarZ runtime.");
