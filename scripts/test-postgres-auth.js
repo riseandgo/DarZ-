@@ -1,8 +1,6 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const crypto = require("node:crypto");
-const express = require("express");
 const { createPostgresAuth, hashPassword, verifyPassword, validEmail } = require("../src/postgres-auth");
 
 function fakePool() {
