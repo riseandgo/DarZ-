@@ -49,9 +49,9 @@ function fakePool({ owner = null, existing = null, insertError = null } = {}) {
   assert.equal((await store.findLoginUserByEmail("OWNER@DARZ.AU")).password_hash, "salt:hash");
   const customer = await store.createCustomer({ name: "Customer", email: "customer@darz.au", passwordHash: "s:h" });
   assert.equal(customer.role, "customer");
-  assert.deepEqual(basic.calls[0].values, [8]);
-  assert.deepEqual(basic.calls[1].values, ["OWNER@DARZ.AU"]);
-  assert.deepEqual(basic.calls[2].values, ["Customer", "customer@darz.au", "s:h"]);
+  assert.deepEqual(basic.calls[1].values, [8]);
+  assert.deepEqual(basic.calls[2].values, ["OWNER@DARZ.AU"]);
+  assert.deepEqual(basic.calls[3].values, ["Customer", "customer@darz.au", "s:h"]);
 
   const ownerExists = fakePool({ owner: 8 });
   assert.equal(await createPostgresAuthStore(ownerExists.pool).hasOwner(), true);
