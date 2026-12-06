@@ -1,6 +1,6 @@
 # PostgreSQL authentication and session migration
 
-Status: PostgreSQL session persistence is wired for hosted production when DATABASE_URL is set. Application user authentication and role lookups still use SQLite. An isolated asynchronous PostgreSQL auth data layer has been added and unit-tested, but it is not yet connected to Express routes.
+Status: PostgreSQL session persistence is wired for hosted production when DATABASE_URL is set. Application user authentication and role lookups still use SQLite. A PostgreSQL auth data layer and opt-in async Express auth router/middleware module have been added. The new router is unit-tested but is not yet wired into server.js.
 Target branch: `ethio-deploy-prep`.
 
 ## Current implementation
@@ -10,8 +10,10 @@ Target branch: `ethio-deploy-prep`.
 - `requireAuth` and `requireOwner` remain synchronous Express middleware.
 - Registration, login, and first-owner setup still use SQLite.
 - Password hashes use the existing scrypt format (`salt:hex-digest`).
-- `src/postgres-auth-store.js` now provides asynchronous PostgreSQL operations for user lookup, customer creation, race-safe first-owner creation, and non-destructive environment bootstrap. It is a data-access layer only; the current Express auth routes do not call it.
+- `src/postgres-auth-store.js` provides asynchronous PostgreSQL operations for user lookup, owner existence checks, customer creation, race-safe first-owner creation, and non-destructive environment bootstrap.
+- `src/postgres-auth.js` provides an opt-in async Express auth router and middleware. It preserves the scrypt hash format, generic login errors, timing-safe comparison, failed-login rate limiting, session regeneration, CSRF token endpoint, and database-backed role rechecks. It is deliberately not wired into server.js yet because the owner page gate, public routes, admin routes, and checkout still use SQLite.
 - `scripts/test-postgres-auth-store.js` exercises parameterized lookups/inserts, transaction boundaries, owner-exists and email-exists guards, rollback, and client release. Run it with `npm run test:postgres-auth-store`.
+- `scripts/test-postgres-auth.js` exercises the Express registration/login/current-user handlers and password hash compatibility. Run it with `npm run test:postgres-auth`.
 - `src/session-store.js` uses `connect-pg-simple` when `DATABASE_URL` is configured; local development uses the persistent SQLite session store. This moves session records only, not users or other DarZ business data.
 - The session cookie is HTTP-only and SameSite=Lax. Secure cookies are enabled in production. Proxy trust is opt-in via `TRUST_PROXY`.
 - The local first-run owner setup still relies on a loopback-only check. It must not be used as the hosted bootstrap mechanism.
@@ -31,7 +33,7 @@ Target branch: `ethio-deploy-prep`.
 
 ## Remaining implementation order
 
-1. Migrate the auth routes and middleware to use the async PostgreSQL auth store.
+1. Integrate and test the async PostgreSQL auth router and middleware with the owner page gate and all route-level identity lookups.
 2. Migrate public routes and the owner page gate so every role lookup uses the same PostgreSQL user source.
 3. Migrate owner/admin routes in coherent groups, preserving transaction boundaries.
 4. Migrate checkout and webhooks with concurrency/idempotency integration tests.
@@ -40,7 +42,7 @@ Target branch: `ethio-deploy-prep`.
 ## Deployment blockers still open
 
 - The business-data runtime remains SQLite; PostgreSQL sessions alone do not make the app PostgreSQL-ready.
-- The new PostgreSQL auth store is not yet connected to Express.
+- The PostgreSQL auth router exists but is not yet wired into Express runtime; this is intentional until all routes use the same PostgreSQL user source.
 - Owner/admin/public/checkout routes still contain synchronous SQLite calls.
 - The PostgreSQL schema and data import have not been rehearsed against a real hosted database.
 - No DarZ business data has been migrated.
