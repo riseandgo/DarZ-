@@ -10,7 +10,8 @@
     "test": "node scripts/smoke-test.js",
     "make-owner": "node scripts/make-owner.js",
     "test:postgres-store": "node scripts/test-postgres-store.js",
-    "export:sqlite": "node scripts/export-sqlite.js"
+    "export:sqlite": "node scripts/export-sqlite.js",
+    "test:postgres-import": "node scripts/test-postgres-import.js"
   },
   "engines": {
     "node": ">=20"
