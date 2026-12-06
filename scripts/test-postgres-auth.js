@@ -104,7 +104,25 @@ function findRoute(router, method, path) {
   await me({ session: { user: { id: response.user.id } } }, { json(body) { meResponse = body; return this; } }, error => { if (error) throw error; });
   assert.equal(meResponse.user.email, "customer@example.com");
 
-  console.log("PostgreSQL Express authentication tests: 13 assertions passed, 0 failed");
+  let deniedStatus = 0, deniedBody;
+  await auth.requireOwner(
+    { session: { user: { id: response.user.id } } },
+    { status(code) { deniedStatus = code; return this; }, json(body) { deniedBody = body; return this; } },
+    error => { if (error) throw error; }
+  );
+  assert.equal(deniedStatus, 403);
+  assert.equal(deniedBody.code, "FORBIDDEN");
+
+  fake.users.push({ id: 99, name: "Owner", email: "owner@example.com", role: "owner", password_hash: hashPassword(password) });
+  let ownerPassed = false;
+  await auth.requireOwner(
+    { session: { user: { id: 99 } } },
+    {},
+    error => { if (error) throw error; ownerPassed = true; }
+  );
+  assert.equal(ownerPassed, true);
+
+  console.log("PostgreSQL Express authentication tests: 17 assertions passed, 0 failed");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
