@@ -73,23 +73,23 @@ function createPostgresAdminOpsRoutes({ pool, auth, protect = true }) {
     return { ...SETTING_DEFAULTS, ...Object.fromEntries(result.rows.map(row => [row.key, row.value])) };
   }
 
-  async function imageUsage(filename) {
+  async function imageUsageMap() {
     const [products, pages, visualEdits, codeFiles] = await Promise.all([
       pool.query("SELECT name,images_json FROM products"),
       pool.query("SELECT title,blocks_json FROM pages"),
       pool.query("SELECT page_key,element_key,draft_json,published_json FROM visual_edits"),
       pool.query("SELECT path,content FROM code_studio_files")
     ]);
-    const used = [];
-    for (const row of products.rows) if (String(row.images_json || "").includes(filename)) used.push("Product: " + row.name);
-    for (const row of pages.rows) if (String(row.blocks_json || "").includes(filename)) used.push("Page: " + row.title);
-    for (const row of visualEdits.rows) {
-      if (String(row.draft_json || "").includes(filename) || String(row.published_json || "").includes(filename)) {
-        used.push("Visual edit: " + row.page_key + "/" + row.element_key);
-      }
-    }
-    for (const row of codeFiles.rows) if (String(row.content || "").includes(filename)) used.push("Code file: " + row.path);
-    return used;
+    const references = [
+      ...products.rows.map(row => ({ label: "Product: " + row.name, content: String(row.images_json || "") })),
+      ...pages.rows.map(row => ({ label: "Page: " + row.title, content: String(row.blocks_json || "") })),
+      ...visualEdits.rows.map(row => ({
+        label: "Visual edit: " + row.page_key + "/" + row.element_key,
+        content: String(row.draft_json || "") + " " + String(row.published_json || "")
+      })),
+      ...codeFiles.rows.map(row => ({ label: "Code file: " + row.path, content: String(row.content || "") }))
+    ];
+    return filename => references.filter(reference => reference.content.includes(filename)).map(reference => reference.label);
   }
 
   router.get("/summary", asyncRoute(async (req, res) => {
@@ -114,11 +114,13 @@ function createPostgresAdminOpsRoutes({ pool, auth, protect = true }) {
 
   // ---------- Media library ----------
   router.get("/media", asyncRoute(async (req, res) => {
-    const result = await pool.query("SELECT * FROM media ORDER BY id DESC");
-    const media = await Promise.all(result.rows.map(async item => ({
+    const [result, usedBy] = await Promise.all([
+      pool.query("SELECT * FROM media ORDER BY id DESC"), imageUsageMap()
+    ]);
+    const media = result.rows.map(item => ({
       id: item.id, url: `/uploads/${item.filename}`, name: item.original_name, size: item.size,
-      createdAt: item.created_at, usedBy: await imageUsage(item.filename)
-    })));
+      createdAt: item.created_at, usedBy: usedBy(item.filename)
+    }));
     res.json({ media });
   }));
 
@@ -151,8 +153,9 @@ function createPostgresAdminOpsRoutes({ pool, auth, protect = true }) {
     const item = result.rows[0];
     if (!item) return bad(res, "File not found.", 404);
     if (!/^[a-f0-9]{32}\.(png|jpg|gif|webp)$/i.test(item.filename)) return bad(res, "This media record has an invalid file name.", 500);
-    const usedBy = await imageUsage(item.filename);
-    if (usedBy.length) return bad(res, `This image is still used by: ${usedBy.join(", ")}. Remove it from there first.`, 409);
+    const usedBy = await imageUsageMap();
+    const references = usedBy(item.filename);
+    if (references.length) return bad(res, `This image is still used by: ${references.join(", ")}. Remove it from there first.`, 409);
     await pool.query("DELETE FROM media WHERE id=$1", [item.id]);
     res.json({ message: "Image deleted." });
   }));
