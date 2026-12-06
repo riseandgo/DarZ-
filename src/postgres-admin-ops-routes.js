@@ -62,14 +62,14 @@ function cleanVisualContent(input) {
   return html.trim() ? { html } : null;
 }
 
-function createPostgresAdminOpsRoutes({ pool, auth, uploadDir }) {
+function createPostgresAdminOpsRoutes({ pool, auth, uploadDir, protect = true }) {
   if (!pool || typeof pool.query !== "function" || typeof pool.connect !== "function") throw new TypeError("A PostgreSQL pool is required.");
   if (!auth || typeof auth.requireOwner !== "function") throw new TypeError("PostgreSQL owner middleware is required.");
   if (!uploadDir) throw new TypeError("An upload directory is required.");
   fs.mkdirSync(uploadDir, { recursive: true });
 
   const router = express.Router();
-  router.use(auth.requireOwner);
+  if (protect) router.use(auth.requireOwner);
 
   async function getSettings() {
     const result = await pool.query("SELECT key,value FROM settings");
