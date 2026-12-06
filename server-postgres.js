@@ -137,7 +137,7 @@ async function verifyPostgresSchema() {
   const required = [
     "users", "enquiries", "configurations", "products", "pages", "media",
     "visual_edits", "visual_edit_revisions", "settings", "archived_builtin_pages",
-    "printful_product_links", "checkout_quotes", "orders", "darz_schema_migrations"
+    "printful_product_links", "checkout_quotes", "orders", "code_studio_files", "code_studio_revisions", "darz_schema_migrations"
   ];
   const result = await appPool.query(
     "SELECT table_name FROM information_schema.tables WHERE table_schema=current_schema() AND table_name=ANY($1::text[])",
