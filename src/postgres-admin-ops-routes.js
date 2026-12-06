@@ -74,13 +74,21 @@ function createPostgresAdminOpsRoutes({ pool, auth, protect = true }) {
   }
 
   async function imageUsage(filename) {
-    const [products, pages] = await Promise.all([
+    const [products, pages, visualEdits, codeFiles] = await Promise.all([
       pool.query("SELECT name,images_json FROM products"),
-      pool.query("SELECT title,blocks_json FROM pages")
+      pool.query("SELECT title,blocks_json FROM pages"),
+      pool.query("SELECT page_key,element_key,draft_json,published_json FROM visual_edits"),
+      pool.query("SELECT path,content FROM code_studio_files")
     ]);
     const used = [];
     for (const row of products.rows) if (String(row.images_json || "").includes(filename)) used.push("Product: " + row.name);
     for (const row of pages.rows) if (String(row.blocks_json || "").includes(filename)) used.push("Page: " + row.title);
+    for (const row of visualEdits.rows) {
+      if (String(row.draft_json || "").includes(filename) || String(row.published_json || "").includes(filename)) {
+        used.push("Visual edit: " + row.page_key + "/" + row.element_key);
+      }
+    }
+    for (const row of codeFiles.rows) if (String(row.content || "").includes(filename)) used.push("Code file: " + row.path);
     return used;
   }
 
