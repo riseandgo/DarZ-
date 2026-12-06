@@ -28,6 +28,7 @@ function fakePool({ owner = null, existing = null, insertError = null } = {}) {
   const pool = {
     async query(sql, values = []) {
       calls.push({ sql, values });
+      if (sql.startsWith("SELECT 1 FROM users WHERE role")) return { rows: owner ? [{ "?column?": 1 }] : [] };
       if (sql.startsWith("SELECT id, name, email, role FROM users")) return { rows: [{ id: 8, name: "Owner", email: "owner@darz.au", role: "owner" }] };
       if (sql.startsWith("SELECT id, name, email, role, password_hash")) return { rows: [{ id: 8, name: "Owner", email: "owner@darz.au", role: "owner", password_hash: "salt:hash" }] };
       if (sql.startsWith("INSERT INTO users")) return { rows: [{ id: 9, name: values[0], email: values[1], role: "customer" }] };
@@ -43,6 +44,7 @@ function fakePool({ owner = null, existing = null, insertError = null } = {}) {
 
   const basic = fakePool();
   const store = createPostgresAuthStore(basic.pool);
+  assert.equal(await store.hasOwner(), false);
   assert.equal((await store.findUserById(8)).role, "owner");
   assert.equal((await store.findLoginUserByEmail("OWNER@DARZ.AU")).password_hash, "salt:hash");
   const customer = await store.createCustomer({ name: "Customer", email: "customer@darz.au", passwordHash: "s:h" });
@@ -50,6 +52,9 @@ function fakePool({ owner = null, existing = null, insertError = null } = {}) {
   assert.deepEqual(basic.calls[0].values, [8]);
   assert.deepEqual(basic.calls[1].values, ["OWNER@DARZ.AU"]);
   assert.deepEqual(basic.calls[2].values, ["Customer", "customer@darz.au", "s:h"]);
+
+  const ownerExists = fakePool({ owner: 8 });
+  assert.equal(await createPostgresAuthStore(ownerExists.pool).hasOwner(), true);
 
   const first = fakePool();
   const firstStore = createPostgresAuthStore(first.pool);
