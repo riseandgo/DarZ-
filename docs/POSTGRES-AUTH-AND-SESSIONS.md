@@ -11,10 +11,11 @@ Target branch: `ethio-deploy-prep`.
 - Registration, login, and first-owner setup still use SQLite.
 - Password hashes use the existing scrypt format (`salt:hex-digest`).
 - `src/postgres-auth-store.js` provides asynchronous PostgreSQL operations for user lookup, owner existence checks, customer creation, race-safe first-owner creation, and non-destructive environment bootstrap.
-- `src/postgres-auth.js` provides an opt-in async Express auth router and middleware. It preserves the scrypt hash format, generic login errors, timing-safe comparison, failed-login rate limiting, session regeneration, CSRF token endpoint, and database-backed role rechecks. It is deliberately not wired into server.js yet because the owner page gate, public routes, admin routes, and checkout still use SQLite.
+- `src/postgres-auth.js` provides an opt-in async Express auth router and middleware. It preserves the scrypt hash format, generic login errors, timing-safe comparison, failed-login rate limiting, session regeneration, CSRF token endpoint/middleware, and database-backed role rechecks.
+- `server-postgres.js` composes the new PostgreSQL auth/public/admin/checkout modules. It checks the baseline schema before listening and uses one PostgreSQL pool for both application queries and sessions. Production startup is deliberately blocked until media and Code Studio storage are durable.
 - `scripts/test-postgres-auth-store.js` exercises parameterized lookups/inserts, transaction boundaries, owner-exists and email-exists guards, rollback, and client release. Run it with `npm run test:postgres-auth-store`.
 - `scripts/test-postgres-auth.js` exercises the Express registration/login/current-user handlers and password hash compatibility. Run it with `npm run test:postgres-auth`.
-- `src/session-store.js` uses `connect-pg-simple` when `DATABASE_URL` is configured; local development uses the persistent SQLite session store. This moves session records only, not users or other DarZ business data.
+- `src/session-store.js` uses `connect-pg-simple` when `DATABASE_URL` is configured; local development uses the persistent SQLite session store. It can share the PostgreSQL application pool to avoid creating a second pool.
 - The session cookie is HTTP-only and SameSite=Lax. Secure cookies are enabled in production. Proxy trust is opt-in via `TRUST_PROXY`.
 - The local first-run owner setup still relies on a loopback-only check. It must not be used as the hosted bootstrap mechanism.
 
