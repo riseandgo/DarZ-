@@ -1,11 +1,19 @@
 # PostgreSQL route migration inventory
 
-Status: source audit only; no application routes have been switched to PostgreSQL.
+Status: no application business-data routes have been switched to PostgreSQL. PostgreSQL session storage is wired for hosted production; the asynchronous PostgreSQL auth data layer is implemented but not yet connected to Express.
 Target branch: `ethio-deploy-prep`.
 
 ## Why authentication cannot be switched in isolation
 
-The current auth middleware is synchronous because it calls better-sqlite3. PostgreSQL queries are asynchronous. Converting `currentUser`, `requireAuth`, and `requireOwner` to async therefore affects every route that uses those helpers, and the database calls inside those route handlers must also be migrated.
+The current auth middleware is synchronous because it calls better-sqlite3. PostgreSQL queries are asynchronous. Converting `currentUser`, `requireAuth`, and `requireOwner` to async therefore affects every route that uses those helpers, as well as the owner-only static page gate.
+
+## Completed PostgreSQL groundwork
+
+- `src/postgres-store.js` provides an injected async query/transaction boundary.
+- `src/postgres-auth-store.js` provides async user lookup, customer creation, race-safe first-owner creation, and non-destructive environment bootstrap.
+- `scripts/test-postgres-auth-store.js` tests those auth-store behaviors without requiring a live database.
+- `src/session-store.js` uses PostgreSQL sessions when `DATABASE_URL` exists and a persistent SQLite session store locally.
+- PostgreSQL schema, SQLite export, and guarded import tooling exist, but have not been rehearsed against a real hosted database.
 
 ## Route modules and dependencies
 
@@ -21,7 +29,7 @@ The current auth middleware is synchronous because it calls better-sqlite3. Post
 
 - Uses `currentUser(req)` when saving an enquiry and applies `requireAuth` to configuration saving.
 - Contains synchronous product, page, media, and enquiry queries.
-- Must be migrated together with the async auth middleware; otherwise current-user lookup and protected configuration writes will have incompatible return types.
+- Must be migrated together with async auth middleware; otherwise current-user lookup and protected configuration writes will have incompatible return types.
 
 ### `src/checkout.js`
 
@@ -34,23 +42,23 @@ The current auth middleware is synchronous because it calls better-sqlite3. Post
 
 ### `server.js`
 
-- Imports the SQLite database module indirectly for local data/upload paths.
-- Configures `connect-sqlite3` for sessions.
-- Calls owner bootstrap during startup.
-- Must initialize the PostgreSQL pool and run safe migrations before routes accept traffic, use a durable session store, and close the pool on graceful shutdown.
+- Still imports SQLite for application data and upload paths.
+- Uses PostgreSQL-backed sessions when `DATABASE_URL` is configured; local development uses the custom persistent SQLite session store.
+- The owner bootstrap function called at startup still writes to SQLite and must move with the auth routes.
+- Must initialize the PostgreSQL application pool and complete required schema checks before routes accept traffic, then close all pools on graceful shutdown.
 - Hosting must bind to `0.0.0.0` and read `PORT`; verify those settings in the final hosting configuration.
 
 ## Recommended migration sequence
 
 1. Finish schema parity and data-export/import tooling.
-2. Add PostgreSQL driver and durable session-store packages with a synchronized lockfile.
-3. Migrate auth service, middleware, sessions, and owner bootstrap.
-4. Migrate public routes and verify customer account/configuration/enquiry flows.
-5. Migrate admin routes in logical groups, preserving transactions and owner-only access.
-6. Migrate checkout and webhooks with PostgreSQL integration tests for concurrency and idempotency.
-7. Remove SQLite-only runtime assumptions only after all production paths have moved.
-8. Test the full application against a disposable PostgreSQL database before any production data import or deployment cutover.
+2. Migrate async authentication, role middleware, and the owner-only page gate as one coherent change.
+3. Migrate public routes and verify customer account/configuration/enquiry flows.
+4. Migrate admin routes in logical groups, preserving transactions and owner-only access.
+5. Migrate checkout and webhooks with PostgreSQL integration tests for concurrency and idempotency.
+6. Run the entire app against a disposable PostgreSQL database before importing production data.
+7. Only after all application paths pass, rehearse data import and plan hosting cutover.
+8. Remove SQLite-only runtime assumptions only after all production paths have moved.
 
 ## Safety rule
 
-Do not make a partial runtime switch where auth uses PostgreSQL but protected route data remains in SQLite (or vice versa) unless the dual-database boundary is explicitly designed and tested. Keep the existing SQLite app as the working fallback until end-to-end PostgreSQL tests pass.
+Do not make a partial runtime switch where authentication uses PostgreSQL but protected route data remains in SQLite (or vice versa) unless the dual-database boundary is explicitly designed and tested. Keep the existing SQLite app as the working fallback until end-to-end PostgreSQL tests pass.
