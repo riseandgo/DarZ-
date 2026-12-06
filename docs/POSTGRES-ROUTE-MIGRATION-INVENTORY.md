@@ -1,6 +1,6 @@
 # PostgreSQL route migration inventory
 
-Status: no application business-data routes have been switched to PostgreSQL. PostgreSQL session storage is wired for hosted production; a PostgreSQL-backed Express auth router and middleware module now exist, but are deliberately not wired into the running app until all user/role lookups share PostgreSQL.
+Status: the active `server.js` runtime remains SQLite. A separate `server-postgres.js` runtime now composes the PostgreSQL auth, public, admin, and checkout modules, but it is not production-enabled and has not been tested against a real PostgreSQL database.
 Target branch: `ethio-deploy-prep`.
 
 ## Why authentication cannot be switched in isolation
@@ -11,7 +11,7 @@ The current auth middleware is synchronous because it calls better-sqlite3. Post
 
 - `src/postgres-store.js` provides an injected async query/transaction boundary.
 - `src/postgres-auth-store.js` provides async user lookup, owner existence checks, customer creation, race-safe first-owner creation, and non-destructive environment bootstrap.
-- `src/postgres-auth.js` provides an opt-in async Express auth router, session regeneration, scrypt password verification, rate limits, CSRF token endpoint, async auth/owner middleware, and environment owner bootstrap. It is not yet imported by `server.js`.
+- `src/postgres-auth.js` provides an opt-in async Express auth router, session regeneration, scrypt password verification, rate limits, CSRF token endpoint, async auth/owner middleware, and environment owner bootstrap. It is imported by the separate `server-postgres.js` runtime, not the active SQLite `server.js`.
 - `scripts/test-postgres-auth.js` exercises password compatibility and the PostgreSQL Express registration/login/current-user/CSRF/owner middleware; run with `npm run test:postgres-auth`.
 - `src/postgres-public-routes.js` is an opt-in async PostgreSQL implementation of the public API, including published product/page reads, visual edits, settings, enquiries, and customer configurations. It uses the PostgreSQL auth module for user identity.
 - `scripts/test-postgres-public-routes.js` covers published product visibility, Printful variant pricing, category filtering, product lookup, site settings, enquiries, and configuration writes; run with `npm run test:postgres-public-routes`.
@@ -26,9 +26,12 @@ The current auth middleware is synchronous because it calls better-sqlite3. Post
 - `scripts/test-postgres-printful-routes.js` tests missing-token handling and input validation without contacting Printful; run with `npm run test:postgres-printful`.
 - `src/postgres-checkout.js` provides PostgreSQL quote/order operations, Stripe checkout sessions, Stripe/Printful webhooks, customer order history, and owner order recovery. Stripe fulfilment claims and shipment updates use row-locked transactions.
 - `scripts/test-postgres-checkout.js` tests price rules, Stripe signature verification, customer order privacy, expired quotes, owner recovery guards, and invalid webhook rejection; run with `npm run test:postgres-checkout`.
+- `scripts/test-postgres-checkout-idempotency.js` simulates concurrent duplicate Stripe events and verifies only one Printful order is created by the transactional claim logic.
+- `scripts/import-media-blobs.js` and `scripts/test-import-media-blobs.js` migrate and test durable media bytes in PostgreSQL.
 - `scripts/test-postgres-auth-store.js` tests those auth-store behaviors without requiring a live database.
 - `src/session-store.js` uses PostgreSQL sessions when `DATABASE_URL` exists and a persistent SQLite session store locally.
-- PostgreSQL schema, SQLite export, and guarded import tooling exist, but have not been rehearsed against a real hosted database.
+- `server-postgres.js` verifies the schema and media blobs before startup, and uses PostgreSQL-backed media serving and Code Studio overrides. Production mode is deliberately blocked until real integration and hosting checks pass.
+- PostgreSQL schema, SQLite export, guarded record import, and media blob import tooling exist, but have not been rehearsed against a real hosted database.
 
 ## Route modules and dependencies
 
