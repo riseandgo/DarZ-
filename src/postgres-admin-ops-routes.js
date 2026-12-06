@@ -115,7 +115,7 @@ function createPostgresAdminOpsRoutes({ pool, auth, protect = true }) {
   // ---------- Media library ----------
   router.get("/media", asyncRoute(async (req, res) => {
     const [result, usedBy] = await Promise.all([
-      pool.query("SELECT * FROM media ORDER BY id DESC"), imageUsageMap()
+      pool.query("SELECT id,filename,original_name,mime,size,created_at FROM media ORDER BY id DESC"), imageUsageMap()
     ]);
     const media = result.rows.map(item => ({
       id: item.id, url: `/uploads/${item.filename}`, name: item.original_name, size: item.size,
@@ -149,7 +149,7 @@ function createPostgresAdminOpsRoutes({ pool, auth, protect = true }) {
   }));
 
   router.delete("/media/:id", asyncRoute(async (req, res) => {
-    const result = await pool.query("SELECT * FROM media WHERE id=$1", [idOf(req)]);
+    const result = await pool.query("SELECT id,filename FROM media WHERE id=$1", [idOf(req)]);
     const item = result.rows[0];
     if (!item) return bad(res, "File not found.", 404);
     if (!/^[a-f0-9]{32}\.(png|jpg|gif|webp)$/i.test(item.filename)) return bad(res, "This media record has an invalid file name.", 500);
