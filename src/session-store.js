@@ -1,7 +1,6 @@
 "use strict";
 
 const path = require("node:path");
-const { createSqliteSessionStore } = require("./sqlite-session-store");
 
 function createSessionStore({
   session,
@@ -22,6 +21,7 @@ function createSessionStore({
     const filename = env.DB_PATH
       ? path.resolve(env.DB_PATH)
       : require("./db").DB_PATH;
+    const { createSqliteSessionStore } = require("./sqlite-session-store");
     return {
       store: createSqliteSessionStore(session, filename),
       pool: null,
