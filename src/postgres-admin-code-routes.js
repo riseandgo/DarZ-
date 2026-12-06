@@ -142,7 +142,7 @@ function createPostgresAdminCodeRoutes({ auth, pool, publicDir, protect = true }
         return bad(res, "This file changed after you opened it. Reload it before saving so you don't overwrite newer changes.", 409);
       }
       await client.query("INSERT INTO code_studio_revisions (path,content) VALUES ($1,$2)", [relativePath, current]);
-      await client.query("DELETE FROM code_studio_revisions WHERE path=$1 AND id NOT IN (SELECT id FROM code_studio_revisions WHERE path=$1 ORDER BY id DESC LIMIT 50)", [relativePath]);
+      await client.query("DELETE FROM code_studio_revisions WHERE path=$1 AND id NOT IN (SELECT id FROM code_studio_revisions WHERE path=$1 ORDER BY id DESC LIMIT 10)", [relativePath]);
       await client.query("DELETE FROM code_studio_revisions WHERE path=$1 AND id NOT IN (SELECT id FROM code_studio_revisions WHERE path=$1 ORDER BY id DESC LIMIT 50)", [relativePath]);
       await client.query(`INSERT INTO code_studio_files (path,content,updated_at) VALUES ($1,$2,CURRENT_TIMESTAMP::text)
         ON CONFLICT(path) DO UPDATE SET content=EXCLUDED.content,updated_at=CURRENT_TIMESTAMP::text`,
@@ -159,7 +159,7 @@ function createPostgresAdminCodeRoutes({ auth, pool, publicDir, protect = true }
     const relativePath = cleanCodePath(req.query.path);
     if (!relativePath) return bad(res, "Choose a valid website file.");
     const result = await pool.query(
-      "SELECT id,octet_length(content)::int AS size,created_at FROM code_studio_revisions WHERE path=$1 ORDER BY id DESC LIMIT 30",
+      "SELECT id,octet_length(content)::int AS size,created_at FROM code_studio_revisions WHERE path=$1 ORDER BY id DESC LIMIT 10",
       [relativePath]
     );
     res.json({ history: result.rows.map(row => ({ id: row.id, size: row.size, createdAt: row.created_at })) });
