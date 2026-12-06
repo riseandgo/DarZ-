@@ -6,6 +6,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "start:postgres": "node server-postgres.js",
     "dev": "NODE_ENV=development node server.js",
     "test": "node scripts/smoke-test.js",
     "make-owner": "node scripts/make-owner.js",
