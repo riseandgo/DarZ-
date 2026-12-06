@@ -84,3 +84,18 @@ The session middleware separately uses `connect-sqlite3` and a `sessions.sqlite`
 ## Current decision
 
 **No database driver or application route has been switched yet.** The next safe coding step is to capture the complete schema and establish PostgreSQL integration tests and migration tooling before refactoring the 116 synchronous query call sites. This avoids breaking the working DarZ site or risking customer/order data.
+
+
+## Migration tooling now present on the preparation branch
+
+- `scripts/export-sqlite.js` creates a read-only, transaction-consistent export of all 13 application tables. The output is private under ignored `data/exports/` and includes password hashes, so it must not be committed or shared.
+- `migrations/postgres/001_initial_schema.sql` defines the PostgreSQL baseline and records schema version 1.
+- `scripts/apply-postgres-schema.js` applies the baseline only when the named DarZ tables do not already exist.
+- `src/postgres-import.js` imports into an empty target inside one transaction, preserves IDs, resets identity sequences, checks constraints, verifies row counts, and rolls back on failure.
+- `scripts/import-postgres.js` is the CLI wrapper for that importer.
+- `scripts/test-postgres-import.js` contains mocked safety tests.
+- `docs/POSTGRES-MIGRATION-RUNBOOK.md` documents the staged procedure.
+
+The PostgreSQL driver is intentionally not installed yet because doing so requires a real `npm install pg` in the Codespace to update `package-lock.json` correctly. The schema and import commands therefore cannot run until that dependency is installed. The exporter and mocked tests do not need PostgreSQL.
+
+**Not yet verified:** the export has not been run against the user's actual database; the PostgreSQL schema has not been applied; no data has been imported; the importer has not been tested against a real PostgreSQL server; and the DarZ runtime still uses SQLite.
