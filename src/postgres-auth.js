@@ -102,6 +102,7 @@ function createPostgresAuth(pool) {
     const email = cleanText(req.body.email, 254).toLowerCase();
     const password = String(req.body.password || "");
     if (!email || !password) return res.status(400).json({ error: "Enter your email and password." });
+    if (password.length > 200) return res.status(400).json({ error: "Your password is too long (200 characters maximum)." });
     const user = await store.findLoginUserByEmail(email);
     const ok = verifyPassword(password, user ? user.password_hash : DUMMY_HASH);
     if (!user || !ok) return res.status(401).json({ error: "Email or password is incorrect." });
