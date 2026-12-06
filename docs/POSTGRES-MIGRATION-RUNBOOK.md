@@ -25,6 +25,7 @@ npm run test:postgres-auth
 npm run test:postgres-public-routes
 npm run test:postgres-admin-content
 npm run test:postgres-admin-ops
+npm run test:postgres-admin-code
 npm run test:postgres-import
 npm run test:session-store
 ```
@@ -77,6 +78,7 @@ The existing SQLite database remains the source of truth until all application r
 - `npm run test:postgres-public-routes` — mocked public API route tests.
 - `npm run test:postgres-admin-content` — mocked owner product/page route tests.
 - `npm run test:postgres-admin-ops` — mocked owner dashboard/media/visual-edit/customer/enquiry/settings route tests.
+- `npm run test:postgres-admin-code` — filesystem Code Studio route tests using temporary directories.
 - `npm run test:postgres-import` — mocked importer safety tests.
 - `npm run apply:postgres-schema` — requires `pg` and `DATABASE_URL`; fresh empty target only.
 - `npm run import:postgres -- <export-file>` — requires `pg`, `DATABASE_URL`, baseline schema already applied, and a private export file.
