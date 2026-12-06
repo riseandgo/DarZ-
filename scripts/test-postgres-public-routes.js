@@ -96,7 +96,7 @@ function routeHandler(router, method, path) {
   assert.equal(response.message, "Configuration saved to your customer account.");
   assert.deepEqual(pool.calls.at(-1).values, [7, JSON.stringify({ model: "DarZ" })]);
 
-  console.log("PostgreSQL public-route tests: 22 assertions passed, 0 failed");
+  console.log("PostgreSQL public-route tests: 27 assertions passed, 0 failed");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
