@@ -1,6 +1,6 @@
 # PostgreSQL authentication and session migration
 
-Status: PostgreSQL session persistence is wired for hosted production when DATABASE_URL is set. Application user authentication and role lookups still use SQLite. A PostgreSQL auth data layer and opt-in async Express auth router/middleware module have been added. The new router is unit-tested but is not yet wired into server.js.
+Status: the existing `server.js` runtime still uses SQLite. A separate PostgreSQL-native runtime (`server-postgres.js`) composes the new async auth, public, admin, and checkout modules, but is not production-enabled. Durable media and Code Studio storage, real PostgreSQL integration tests, and data migration rehearsal remain blockers.
 Target branch: `ethio-deploy-prep`.
 
 ## Current implementation
@@ -34,7 +34,7 @@ Target branch: `ethio-deploy-prep`.
 
 ## Remaining implementation order
 
-1. Integrate and test the async PostgreSQL auth router and middleware with the owner page gate and all route-level identity lookups.
+1. Run the new PostgreSQL syntax and mocked route tests, then test the composed runtime against a real disposable PostgreSQL database.
 2. Migrate public routes and the owner page gate so every role lookup uses the same PostgreSQL user source.
 3. Migrate owner/admin routes in coherent groups, preserving transaction boundaries.
 4. Migrate checkout and webhooks with concurrency/idempotency integration tests.
