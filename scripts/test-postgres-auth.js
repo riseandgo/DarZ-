@@ -87,6 +87,14 @@ function findRoute(router, method, path) {
   assert.equal(typeof req.session.csrfToken, "string");
   assert.equal(fake.users[0].password_hash.includes(password), false);
 
+  let duplicateStatus = 0;
+  const duplicateReq = {
+    body: { name: "Duplicate", email: "CUSTOMER@example.com", password },
+    session: { regenerate(callback) { callback(null); }, save(callback) { callback(null); } }
+  };
+  await register(duplicateReq, { status(code) { duplicateStatus = code; return this; }, json(body) { response = body; return this; } }, error => { if (error) throw error; });
+  assert.equal(duplicateStatus, 409);
+
   const login = findRoute(auth.router, "post", "/auth/login");
   const loginReq = {
     body: { email: "CUSTOMER@example.com", password },
@@ -98,6 +106,14 @@ function findRoute(router, method, path) {
   await login(loginReq, res, error => { if (error) throw error; });
   assert.equal(response.message, "Signed in successfully.");
   assert.equal(response.user.role, "customer");
+
+  let badLoginStatus = 0;
+  await login(
+    { body: { email: "customer@example.com", password: "incorrect-password" }, session: {} },
+    { status(code) { badLoginStatus = code; return this; }, json(body) { response = body; return this; } },
+    error => { if (error) throw error; }
+  );
+  assert.equal(badLoginStatus, 401);
 
   const me = findRoute(auth.router, "get", "/auth/me");
   let meResponse;
@@ -122,7 +138,7 @@ function findRoute(router, method, path) {
   );
   assert.equal(ownerPassed, true);
 
-  console.log("PostgreSQL Express authentication tests: 17 assertions passed, 0 failed");
+  console.log("PostgreSQL Express authentication tests: 19 assertions passed, 0 failed");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
