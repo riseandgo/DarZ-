@@ -13,7 +13,8 @@
     "export:sqlite": "node scripts/export-sqlite.js",
     "test:postgres-import": "node scripts/test-postgres-import.js",
     "apply:postgres-schema": "node scripts/apply-postgres-schema.js",
-    "import:postgres": "node scripts/import-postgres.js"
+    "import:postgres": "node scripts/import-postgres.js",
+    "test:session-store": "node scripts/test-session-store.js"
   },
   "engines": {
     "node": ">=20"
@@ -21,7 +22,6 @@
   "dependencies": {
     "better-sqlite3": "^11.8.1",
     "connect-pg-simple": "^10.0.0",
-    "connect-sqlite3": "^0.9.16",
     "express": "^4.21.2",
     "express-rate-limit": "^7.5.0",
     "express-session": "^1.18.1",
