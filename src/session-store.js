@@ -7,6 +7,7 @@ function createSessionStore({
   session,
   env = process.env,
   Pool,
+  pool: suppliedPool,
   connectPgSimple
 }) {
   if (!session || typeof session.Store !== "function") {
@@ -30,7 +31,7 @@ function createSessionStore({
 
   const PgPool = Pool || require("pg").Pool;
   const pgSessionFactory = connectPgSimple || require("connect-pg-simple");
-  const pool = new PgPool({
+  const pool = suppliedPool || new PgPool({
     connectionString: databaseUrl,
     max: 5,
     idleTimeoutMillis: 30000,
