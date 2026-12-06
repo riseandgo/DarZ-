@@ -1,41 +1,62 @@
 "use strict";
 
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const { createSessionStore } = require("../src/session-store");
 
+class BaseStore {}
 class MemoryStore {}
-const fakeSession = { MemoryStore };
+const fakeSession = { Store: BaseStore, MemoryStore };
 
-function testDevelopmentUsesMemoryStoreWithoutDatabaseUrl() {
-  const result = createSessionStore({
-    session: fakeSession,
-    env: { NODE_ENV: "development" }
-  });
-  assert.ok(result.store instanceof MemoryStore);
-  assert.equal(result.pool, null);
-  assert.equal(result.kind, "memory");
+function testDevelopmentUsesPersistentSqliteStore() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "darz-session-test-"));
+  const filename = path.join(dir, "sessions.sqlite");
+  try {
+    const result = createSessionStore({
+      session: fakeSession,
+      env: { NODE_ENV: "development", DB_PATH: filename }
+    });
+    assert.equal(result.kind, "sqlite");
+    assert.equal(result.pool, null);
+
+    const sid = "test-session";
+    const value = { cookie: { maxAge: 60000 }, user: { id: 7, role: "owner" } };
+    result.store.set(sid, value, error => assert.ifError(error));
+    result.store.close();
+
+    const restarted = createSessionStore({
+      session: fakeSession,
+      env: { NODE_ENV: "development", DB_PATH: filename }
+    });
+    restarted.store.get(sid, (error, stored) => {
+      assert.ifError(error);
+      assert.deepEqual(stored.user, value.user);
+    });
+    restarted.store.destroy(sid, error => assert.ifError(error));
+    restarted.store.get(sid, (error, stored) => {
+      assert.ifError(error);
+      assert.equal(stored, null);
+    });
+    restarted.store.close();
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 function testProductionRequiresDatabaseUrl() {
   assert.throws(
-    () => createSessionStore({
-      session: fakeSession,
-      env: { NODE_ENV: "production" }
-    }),
+    () => createSessionStore({ session: fakeSession, env: { NODE_ENV: "production" } }),
     /DATABASE_URL is required in production/
   );
 }
 
 function testPostgresStoreUsesSharedPoolAndCreatesDedicatedTable() {
-  let poolOptions;
-  let poolErrorHandler;
-  let storeOptions;
-  let suppliedSession;
+  let poolOptions, poolErrorHandler, storeOptions, suppliedSession;
   class FakePool {
     constructor(options) { poolOptions = options; }
-    on(event, handler) {
-      if (event === "error") poolErrorHandler = handler;
-    }
+    on(event, handler) { if (event === "error") poolErrorHandler = handler; }
   }
   class FakePgStore {
     constructor(options) { storeOptions = options; }
@@ -44,10 +65,7 @@ function testPostgresStoreUsesSharedPoolAndCreatesDedicatedTable() {
     session: fakeSession,
     env: { NODE_ENV: "production", DATABASE_URL: "postgres://example.invalid/darz" },
     Pool: FakePool,
-    connectPgSimple(session) {
-      suppliedSession = session;
-      return FakePgStore;
-    }
+    connectPgSimple(session) { suppliedSession = session; return FakePgStore; }
   });
 
   assert.equal(suppliedSession, fakeSession);
@@ -67,7 +85,7 @@ function testPostgresStoreUsesSharedPoolAndCreatesDedicatedTable() {
 }
 
 const tests = [
-  ["development uses memory sessions without a database URL", testDevelopmentUsesMemoryStoreWithoutDatabaseUrl],
+  ["development sessions persist in SQLite across store restarts", testDevelopmentUsesPersistentSqliteStore],
   ["production refuses to start without DATABASE_URL", testProductionRequiresDatabaseUrl],
   ["PostgreSQL sessions use a pooled connection and dedicated table", testPostgresStoreUsesSharedPoolAndCreatesDedicatedTable]
 ];
@@ -76,4 +94,4 @@ for (const [name, test] of tests) {
   test();
   console.log("PASS", name);
 }
-console.log(`\n${tests.length} session-store tests passed.`);
+console.log(`\\n${tests.length} session-store tests passed.`);
