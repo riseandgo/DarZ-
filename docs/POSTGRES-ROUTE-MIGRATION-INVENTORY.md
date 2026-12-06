@@ -24,6 +24,8 @@ The current auth middleware is synchronous because it calls better-sqlite3. Post
 - `src/postgres-printful-routes.js` ports Printful status, synced products, import, refresh, mockup generation, and catalogue routes to PostgreSQL while keeping tokens server-side and using checked remote image hosts.
 - `src/postgres-admin-routes.js` composes the new admin modules behind one database-backed owner check, avoiding repeated role lookups.
 - `scripts/test-postgres-printful-routes.js` tests missing-token handling and input validation without contacting Printful; run with `npm run test:postgres-printful`.
+- `src/postgres-checkout.js` provides PostgreSQL quote/order operations, Stripe checkout sessions, Stripe/Printful webhooks, customer order history, and owner order recovery. Stripe fulfilment claims and shipment updates use row-locked transactions.
+- `scripts/test-postgres-checkout.js` tests price rules, Stripe signature verification, customer order privacy, expired quotes, owner recovery guards, and invalid webhook rejection; run with `npm run test:postgres-checkout`.
 - `scripts/test-postgres-auth-store.js` tests those auth-store behaviors without requiring a live database.
 - `src/session-store.js` uses PostgreSQL sessions when `DATABASE_URL` exists and a persistent SQLite session store locally.
 - PostgreSQL schema, SQLite export, and guarded import tooling exist, but have not been rehearsed against a real hosted database.
@@ -46,14 +48,11 @@ The current auth middleware is synchronous because it calls better-sqlite3. Post
 - The PostgreSQL version uses parameterized queries and async user identity lookups; it preserves published-only visibility and the DarZ Wear Printful variant retail-price behavior.
 - It is not wired into `server.js` yet; it must switch at the same time as admin and checkout routes so all user IDs refer to one database.
 
-### `src/checkout.js`
+### `src/checkout.js` and `src/postgres-checkout.js`
 
-- Uses both `requireAuth` and `requireOwner`.
-- Contains startup-time SQLite DDL and `PRAGMA table_info` migrations.
-- Contains synchronous quote/order reads and writes, plus asynchronous Stripe and Printful network operations.
-- Order status transitions and idempotency claims must become atomic PostgreSQL updates. The existing claim-before-fulfilment behavior must not be weakened.
-- The Printful webhook currently finds orders using SQLite `replace(id,'-','')`; use a PostgreSQL-compatible expression or, preferably, store/query a dedicated normalized external ID with an index.
-- This module needs especially careful integration tests because a database migration must not create duplicate fulfilment orders or lose webhook updates.
+- The existing `src/checkout.js` remains the active SQLite checkout/webhook module and still performs startup-time SQLite DDL.
+- `src/postgres-checkout.js` is the async PostgreSQL counterpart. It keeps the server-authoritative price/address checks and Stripe/Printful flows, removes runtime DDL, and uses row-locked PostgreSQL transactions for fulfilment claims and shipment updates.
+- The PostgreSQL checkout module has mocked route tests only. Real Stripe test-mode, Printful, address-verification, concurrency, and webhook-retry integration tests are still required before cutover.
 
 ### `server.js`
 
@@ -69,7 +68,7 @@ The current auth middleware is synchronous because it calls better-sqlite3. Post
 2. Integrate and test the new async auth module with the owner-only page gate and route-level identity lookups as one coherent change.
 3. Integrate the PostgreSQL public router and verify customer account/configuration/enquiry flows alongside the new async auth module.
 4. Integrate and live-test the PostgreSQL product/page, operations, Code Studio, and Printful admin routers, preserving owner-only access and transaction boundaries.
-5. Migrate checkout and webhooks with PostgreSQL integration tests for concurrency and idempotency.
+5. Integrate the PostgreSQL checkout/webhook module and test it against Stripe test mode, Printful, address verification, and real PostgreSQL concurrency/idempotency scenarios.
 6. Run the entire app against a disposable PostgreSQL database before importing production data.
 7. Only after all application paths pass, rehearse data import and plan hosting cutover.
 8. Remove SQLite-only runtime assumptions only after all production paths have moved.
