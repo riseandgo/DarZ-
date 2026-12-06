@@ -106,7 +106,7 @@ function handler(router, method, routePath) {
     );
     assert.equal(printfulStatus, 404);
 
-    console.log("PostgreSQL checkout route tests: 18 assertions passed, 0 failed");
+    console.log("PostgreSQL checkout route tests: 19 assertions passed, 0 failed");
   } finally {
     if (previousWebhookSecret === undefined) delete process.env.PRINTFUL_WEBHOOK_SECRET;
     else process.env.PRINTFUL_WEBHOOK_SECRET = previousWebhookSecret;
