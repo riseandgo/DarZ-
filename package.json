@@ -27,6 +27,7 @@
     "test:postgres-import": "node scripts/test-postgres-import.js",
     "apply:postgres-schema": "node scripts/apply-postgres-schema.js",
     "import:postgres": "node scripts/import-postgres.js",
+    "import:media": "node scripts/import-media-blobs.js",
     "test:session-store": "node scripts/test-session-store.js"
   },
   "engines": {
