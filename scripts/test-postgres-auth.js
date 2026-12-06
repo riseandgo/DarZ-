@@ -18,7 +18,6 @@ function fakePool() {
         return { rows: users.filter(user => user.email.toLowerCase() === String(values[0]).toLowerCase()) };
       }
       if (sql.startsWith("INSERT INTO users")) {
-        const [, name, email, password_hash] = sql.match(/VALUES \(\$1, \$2, \$3/) || [];
         if (users.some(user => user.email.toLowerCase() === String(values[1]).toLowerCase())) {
           const error = new Error("duplicate email"); error.code = "23505"; throw error;
         }
