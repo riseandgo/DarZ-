@@ -1,7 +1,8 @@
 "use strict";
 
-// Filesystem-only Code Studio routes. Owner authorization is supplied by the
-// PostgreSQL auth module; edits are backed up before atomic replacement.
+// PostgreSQL-persisted Code Studio. Source files are read from the deployed
+// application bundle; edits and revision history live in PostgreSQL so redeploys
+// do not erase owner changes.
 const express = require("express");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
@@ -21,11 +22,11 @@ function cleanCodePath(value) {
   return parts.join("/");
 }
 
-function createPostgresAdminCodeRoutes({ auth, publicDir, dataDir, protect = true }) {
+function createPostgresAdminCodeRoutes({ auth, pool, publicDir, protect = true }) {
   if (!auth || typeof auth.requireOwner !== "function") throw new TypeError("PostgreSQL owner middleware is required.");
-  if (!publicDir || !dataDir) throw new TypeError("Public and data directories are required.");
+  if (!pool || typeof pool.query !== "function" || typeof pool.connect !== "function") throw new TypeError("A PostgreSQL pool is required.");
+  if (!publicDir) throw new TypeError("A public directory is required.");
   const codeRoot = path.resolve(publicDir);
-  const backupsDir = path.join(dataDir, "code-studio-backups");
   const router = express.Router();
   if (protect) router.use(auth.requireOwner);
 
@@ -46,7 +47,7 @@ function createPostgresAdminCodeRoutes({ auth, publicDir, dataDir, protect = tru
     } catch { return null; }
   }
 
-  function listCodeFiles(directory = codeRoot, prefix = "") {
+  function listDiskCodeFiles(directory = codeRoot, prefix = "") {
     const out = [];
     let entries;
     try { entries = fs.readdirSync(directory, { withFileTypes: true }); } catch { return out; }
@@ -54,7 +55,7 @@ function createPostgresAdminCodeRoutes({ auth, publicDir, dataDir, protect = tru
       if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
       const relative = prefix ? prefix + "/" + entry.name : entry.name;
       const full = path.join(directory, entry.name);
-      if (entry.isDirectory()) out.push(...listCodeFiles(full, relative));
+      if (entry.isDirectory()) out.push(...listDiskCodeFiles(full, relative));
       else if (entry.isFile() && CODE_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
         try {
           const stat = fs.statSync(full);
@@ -65,38 +66,54 @@ function createPostgresAdminCodeRoutes({ auth, publicDir, dataDir, protect = tru
     return out;
   }
 
-  function saveCodeBackup(relativePath, content) {
-    fs.mkdirSync(backupsDir, { recursive: true });
-    const id = Date.now().toString(36) + "-" + crypto.randomBytes(5).toString("hex");
-    const backupName = id + ".bak";
-    fs.writeFileSync(path.join(backupsDir, backupName), content, { flag: "wx", mode: 0o600 });
-    fs.writeFileSync(path.join(backupsDir, id + ".json"), JSON.stringify({
-      id, path: relativePath, size: Buffer.byteLength(content), createdAt: new Date().toISOString(), backupName
-    }), { flag: "wx", mode: 0o600 });
+  async function currentContent(relativePath) {
+    const override = await pool.query("SELECT content,updated_at FROM code_studio_files WHERE path=$1", [relativePath]);
+    if (override.rows[0]) return { content: override.rows[0].content, updatedAt: override.rows[0].updated_at };
+    const file = resolveCodeFile(relativePath);
+    if (!file) return null;
+    return { content: fs.readFileSync(file.absolute, "utf8"), updatedAt: file.stat.mtime.toISOString() };
   }
 
   const bad = (res, message, status = 400) => res.status(status).json({ error: message });
 
-  router.get("/code/files", (req, res) => res.json({ files: listCodeFiles() }));
+  router.get("/code/files", asyncRoute(async (req, res) => {
+    const files = listDiskCodeFiles();
+    const overrides = await pool.query("SELECT path,octet_length(content)::int AS size,updated_at FROM code_studio_files");
+    const byPath = new Map(overrides.rows.map(row => [row.path, row]));
+    const merged = new Map(files.map(file => [file.path, file]));
+    for (const row of overrides.rows) {
+      const existing = merged.get(row.path);
+      merged.set(row.path, {
+        path: row.path, size: row.size,
+        updatedAt: row.updated_at,
+        ...(existing ? {} : {})
+      });
+    }
+    res.json({ files: [...merged.values()].sort((a, b) => a.path.localeCompare(b.path)) });
+  }));
 
-  router.get("/code/file", (req, res) => {
+  router.get("/code/file", asyncRoute(async (req, res) => {
     const relativePath = cleanCodePath(req.query.path);
-    const file = relativePath && resolveCodeFile(relativePath);
-    if (!file) return bad(res, "That website file could not be found or is not editable.", 404);
-    const content = fs.readFileSync(file.absolute, "utf8");
-    res.json({ path: relativePath, content, hash: codeHash(content), size: file.stat.size });
-  });
+    if (!relativePath || !resolveCodeFile(relativePath)) return bad(res, "That website file could not be found or is not editable.", 404);
+    const current = await currentContent(relativePath);
+    if (!current) return bad(res, "That website file could not be found or is not editable.", 404);
+    res.json({
+      path: relativePath, content: current.content, hash: codeHash(current.content),
+      size: Buffer.byteLength(current.content), updatedAt: current.updatedAt
+    });
+  }));
 
-  router.get("/code/search", (req, res) => {
+  router.get("/code/search", asyncRoute(async (req, res) => {
     const query = String(req.query.q || "").trim().slice(0, 100);
     if (query.length < 2) return bad(res, "Enter at least 2 characters to search.");
     const needle = query.toLowerCase(), matches = [];
-    for (const file of listCodeFiles()) {
+    const files = listDiskCodeFiles();
+    const overrides = await pool.query("SELECT path,content FROM code_studio_files");
+    const byPath = new Map(overrides.rows.map(row => [row.path, row.content]));
+    for (const file of files) {
       if (matches.length >= 250) break;
-      const resolved = resolveCodeFile(file.path);
-      if (!resolved) continue;
-      let lines;
-      try { lines = fs.readFileSync(resolved.absolute, "utf8").split(/\r?\n/); } catch { continue; }
+      const current = byPath.has(file.path) ? byPath.get(file.path) : fs.readFileSync(resolveCodeFile(file.path).absolute, "utf8");
+      const lines = current.split(/\r?\n/);
       for (let index = 0; index < lines.length; index++) {
         if (lines[index].toLowerCase().includes(needle)) {
           matches.push({ path: file.path, line: index + 1, text: lines[index].trim().slice(0, 240) });
@@ -105,69 +122,100 @@ function createPostgresAdminCodeRoutes({ auth, publicDir, dataDir, protect = tru
       }
     }
     res.json({ matches, limited: matches.length >= 250 });
-  });
+  }));
 
-  router.put("/code/file", (req, res) => {
+  router.put("/code/file", asyncRoute(async (req, res) => {
     const relativePath = cleanCodePath(req.body?.path);
     const content = req.body?.content;
     if (!relativePath || typeof content !== "string") return bad(res, "Choose a valid website file and enter its code.");
     if (Buffer.byteLength(content, "utf8") > CODE_MAX_BYTES) return bad(res, "Files must be 180 KB or smaller.");
-    const file = resolveCodeFile(relativePath);
-    if (!file) return bad(res, "That website file could not be found or is not editable.", 404);
-    const current = fs.readFileSync(file.absolute, "utf8");
-    if (typeof req.body.expectedHash !== "string" || codeHash(current) !== req.body.expectedHash) {
-      return bad(res, "This file changed after you opened it. Reload it before saving so you don't overwrite newer changes.", 409);
-    }
+    if (!resolveCodeFile(relativePath)) return bad(res, "That website file could not be found or is not editable.", 404);
+
+    const client = await pool.connect();
     try {
-      saveCodeBackup(relativePath, current);
-      const temporary = file.absolute + ".darz-" + crypto.randomBytes(5).toString("hex") + ".tmp";
-      fs.writeFileSync(temporary, content, { flag: "wx", mode: file.stat.mode });
-      fs.renameSync(temporary, file.absolute);
+      await client.query("BEGIN");
+      await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["darz:code:" + relativePath]);
+      const override = await client.query("SELECT content FROM code_studio_files WHERE path=$1 FOR UPDATE", [relativePath]);
+      const file = resolveCodeFile(relativePath);
+      const current = override.rows[0] ? override.rows[0].content : fs.readFileSync(file.absolute, "utf8");
+      if (typeof req.body.expectedHash !== "string" || codeHash(current) !== req.body.expectedHash) {
+        await client.query("ROLLBACK");
+        return bad(res, "This file changed after you opened it. Reload it before saving so you don't overwrite newer changes.", 409);
+      }
+      await client.query("INSERT INTO code_studio_revisions (path,content) VALUES ($1,$2)", [relativePath, current]);
+      await client.query(`INSERT INTO code_studio_files (path,content,updated_at) VALUES ($1,$2,CURRENT_TIMESTAMP::text)
+        ON CONFLICT(path) DO UPDATE SET content=EXCLUDED.content,updated_at=CURRENT_TIMESTAMP::text`,
+      [relativePath, content]);
+      await client.query("COMMIT");
       res.json({ message: "Saved. Your website has been updated.", hash: codeHash(content), size: Buffer.byteLength(content) });
     } catch (error) {
-      return bad(res, "The file could not be saved. " + error.message, 500);
-    }
-  });
+      try { await client.query("ROLLBACK"); } catch {}
+      throw error;
+    } finally { client.release(); }
+  }));
 
-  router.get("/code/history", (req, res) => {
+  router.get("/code/history", asyncRoute(async (req, res) => {
     const relativePath = cleanCodePath(req.query.path);
     if (!relativePath) return bad(res, "Choose a valid website file.");
-    let entries = [];
-    try {
-      entries = fs.readdirSync(backupsDir).filter(name => name.endsWith(".json")).map(name => {
-        try { return JSON.parse(fs.readFileSync(path.join(backupsDir, name), "utf8")); } catch { return null; }
-      }).filter(entry => entry && entry.path === relativePath)
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 30);
-    } catch { /* No backups yet. */ }
-    res.json({ history: entries.map(({ id, size, createdAt }) => ({ id, size, createdAt })) });
-  });
+    const result = await pool.query(
+      "SELECT id,octet_length(content)::int AS size,created_at FROM code_studio_revisions WHERE path=$1 ORDER BY id DESC LIMIT 30",
+      [relativePath]
+    );
+    res.json({ history: result.rows.map(row => ({ id: row.id, size: row.size, createdAt: row.created_at })) });
+  }));
 
-  router.post("/code/restore/:id", (req, res) => {
+  router.post("/code/restore/:id", asyncRoute(async (req, res) => {
     const id = String(req.params.id || "");
-    if (!/^[a-z0-9-]{8,60}$/.test(id)) return bad(res, "Invalid backup.");
-    const metadataPath = path.join(backupsDir, id + ".json");
-    let metadata;
-    try { metadata = JSON.parse(fs.readFileSync(metadataPath, "utf8")); } catch { return bad(res, "Backup not found.", 404); }
-    const file = resolveCodeFile(metadata.path);
-    if (!file || typeof metadata.backupName !== "string" || path.basename(metadata.backupName) !== metadata.backupName) {
-      return bad(res, "The original website file is no longer available.", 404);
-    }
-    let backup;
-    try { backup = fs.readFileSync(path.join(backupsDir, metadata.backupName), "utf8"); }
-    catch { return bad(res, "Backup file is missing.", 404); }
-    const current = fs.readFileSync(file.absolute, "utf8");
+    if (!/^\d{1,18}$/.test(id)) return bad(res, "Invalid backup.");
+    const revision = await pool.query("SELECT path,content FROM code_studio_revisions WHERE id=$1", [id]);
+    const backup = revision.rows[0];
+    if (!backup) return bad(res, "Backup not found.", 404);
+    const relativePath = cleanCodePath(backup.path);
+    const file = relativePath && resolveCodeFile(relativePath);
+    if (!file) return bad(res, "The original website file is no longer available.", 404);
+
+    const client = await pool.connect();
     try {
-      saveCodeBackup(metadata.path, current);
-      const temporary = file.absolute + ".darz-" + crypto.randomBytes(5).toString("hex") + ".tmp";
-      fs.writeFileSync(temporary, backup, { flag: "wx", mode: file.stat.mode });
-      fs.renameSync(temporary, file.absolute);
-      res.json({ message: "Backup restored. The website file has been updated.", hash: codeHash(backup), content: backup });
+      await client.query("BEGIN");
+      await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["darz:code:" + relativePath]);
+      const currentResult = await client.query("SELECT content FROM code_studio_files WHERE path=$1 FOR UPDATE", [relativePath]);
+      const current = currentResult.rows[0] ? currentResult.rows[0].content : fs.readFileSync(file.absolute, "utf8");
+      await client.query("INSERT INTO code_studio_revisions (path,content) VALUES ($1,$2)", [relativePath, current]);
+      await client.query(`INSERT INTO code_studio_files (path,content,updated_at) VALUES ($1,$2,CURRENT_TIMESTAMP::text)
+        ON CONFLICT(path) DO UPDATE SET content=EXCLUDED.content,updated_at=CURRENT_TIMESTAMP::text`,
+      [relativePath, backup.content]);
+      await client.query("COMMIT");
+      res.json({ message: "Backup restored. The website file has been updated.", hash: codeHash(backup.content), content: backup.content });
     } catch (error) {
-      return bad(res, "The backup could not be restored. " + error.message, 500);
-    }
-  });
+      try { await client.query("ROLLBACK"); } catch {}
+      throw error;
+    } finally { client.release(); }
+  }));
 
   return router;
 }
 
-module.exports = { createPostgresAdminCodeRoutes, cleanCodePath };
+// Serves owner-edited HTML/CSS/JS overrides before the immutable deployed bundle.
+function createCodeOverrideMiddleware({ pool }) {
+  if (!pool || typeof pool.query !== "function") throw new TypeError("A PostgreSQL pool is required.");
+  return asyncRoute(async (req, res, next) => {
+    if (!["GET", "HEAD"].includes(req.method)) return next();
+    let requestPath = String(req.path || "").replace(/^\/+/, "");
+    if (!requestPath) requestPath = "index.html";
+    if (requestPath.includes("\\") || requestPath.split("/").some(part => part === ".." || part.startsWith("."))) return next();
+    const candidates = path.extname(requestPath)
+      ? [cleanCodePath(requestPath)]
+      : [cleanCodePath(requestPath + ".html"), cleanCodePath(requestPath + "/index.html")].filter(Boolean);
+    const valid = candidates.filter(Boolean);
+    if (!valid.length) return next();
+    const result = await pool.query("SELECT path,content FROM code_studio_files WHERE path=ANY($1::text[])", [valid]);
+    const override = valid.map(candidate => result.rows.find(row => row.path === candidate)).find(Boolean);
+    if (!override) return next();
+    const extension = path.extname(override.path).toLowerCase();
+    res.set("X-Content-Type-Options", "nosniff");
+    res.set("Cache-Control", extension === ".html" ? "no-store" : "public, max-age=300");
+    res.type(extension).send(override.content);
+  });
+}
+
+module.exports = { createPostgresAdminCodeRoutes, createCodeOverrideMiddleware, cleanCodePath };
