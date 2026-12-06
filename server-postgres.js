@@ -129,8 +129,8 @@ app.use("/admin", ownerPage, express.static(ADMIN_DIR, {
   setHeaders: response => response.setHeader("Cache-Control", "no-store")
 }));
 
-app.use(express.static(PUBLIC_DIR, { extensions: ["html"], index: "index.html" }));
 app.use(createCodeOverrideMiddleware({ pool: appPool }));
+app.use(express.static(PUBLIC_DIR, { extensions: ["html"], index: "index.html" }));
 app.get("*", (req, res) => res.sendFile(path.join(PUBLIC_DIR, "index.html")));
 
 app.use((error, req, res, next) => {
