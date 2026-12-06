@@ -9,14 +9,14 @@ const path = require("node:path");
 const { asyncRoute } = require("./postgres-auth");
 const C = require("./content");
 
-function createPostgresPrintfulRoutes({ pool, auth, uploadDir }) {
+function createPostgresPrintfulRoutes({ pool, auth, uploadDir, protect = true }) {
   if (!pool || typeof pool.query !== "function" || typeof pool.connect !== "function") throw new TypeError("A PostgreSQL pool is required.");
   if (!auth || typeof auth.requireOwner !== "function") throw new TypeError("PostgreSQL owner middleware is required.");
   if (!uploadDir) throw new TypeError("An upload directory is required.");
   fs.mkdirSync(uploadDir, { recursive: true });
 
   const router = express.Router();
-  router.use(auth.requireOwner);
+  if (protect) router.use(auth.requireOwner);
   const storeId = process.env.PRINTFUL_STORE_ID || "19178167";
   const now = () => new Date().toISOString().replace("T", " ").slice(0, 19);
   const bad = (res, message, status = 400) => res.status(status).json({ error: message });
