@@ -20,14 +20,15 @@
     "test:postgres-printful": "node scripts/test-postgres-printful-routes.js",
     "test:postgres-checkout": "node scripts/test-postgres-checkout.js",
     "test:postgres-checkout-idempotency": "node scripts/test-postgres-checkout-idempotency.js",
-    "check:postgres": "node --check server.js && node --check server-postgres.js && node --check src/session-store.js && node --check src/postgres-auth-store.js && node --check src/postgres-auth.js && node --check src/postgres-public-routes.js && node --check src/postgres-admin-content-routes.js && node --check src/postgres-admin-ops-routes.js && node --check src/postgres-admin-code-routes.js && node --check src/postgres-printful-routes.js && node --check src/postgres-admin-routes.js && node --check src/postgres-checkout.js && node --check scripts/test-postgres-auth.js && node --check scripts/test-postgres-public-routes.js && node --check scripts/test-postgres-admin-content-routes.js && node --check scripts/test-postgres-admin-ops-routes.js && node --check scripts/test-postgres-admin-code-routes.js && node --check scripts/test-postgres-printful-routes.js && node --check scripts/test-postgres-checkout.js && node --check scripts/test-postgres-checkout-idempotency.js && node --check scripts/import-media-blobs.js",
-    "test:postgres": "npm run check:postgres && npm run test:postgres-store && npm run test:postgres-routes && npm run test:postgres-import && npm run test:session-store",
+    "check:postgres": "node --check server.js && node --check server-postgres.js && node --check src/session-store.js && node --check src/postgres-auth-store.js && node --check src/postgres-auth.js && node --check src/postgres-public-routes.js && node --check src/postgres-admin-content-routes.js && node --check src/postgres-admin-ops-routes.js && node --check src/postgres-admin-code-routes.js && node --check src/postgres-printful-routes.js && node --check src/postgres-admin-routes.js && node --check src/postgres-checkout.js && node --check scripts/test-postgres-auth.js && node --check scripts/test-postgres-public-routes.js && node --check scripts/test-postgres-admin-content-routes.js && node --check scripts/test-postgres-admin-ops-routes.js && node --check scripts/test-postgres-admin-code-routes.js && node --check scripts/test-postgres-printful-routes.js && node --check scripts/test-postgres-checkout.js && node --check scripts/test-postgres-checkout-idempotency.js && node --check scripts/import-media-blobs.js && node --check scripts/test-import-media-blobs.js",
+    "test:postgres": "npm run check:postgres && npm run test:postgres-store && npm run test:postgres-routes && npm run test:postgres-import && npm run test:import-media && npm run test:session-store",
     "test:postgres-routes": "npm run test:postgres-auth-store && npm run test:postgres-auth && npm run test:postgres-public-routes && npm run test:postgres-admin-content && npm run test:postgres-admin-ops && npm run test:postgres-admin-code && npm run test:postgres-printful && npm run test:postgres-checkout && npm run test:postgres-checkout-idempotency",
     "export:sqlite": "node scripts/export-sqlite.js",
     "test:postgres-import": "node scripts/test-postgres-import.js",
     "apply:postgres-schema": "node scripts/apply-postgres-schema.js",
     "import:postgres": "node scripts/import-postgres.js",
     "import:media": "node scripts/import-media-blobs.js",
+    "test:import-media": "node scripts/test-import-media-blobs.js",
     "test:session-store": "node scripts/test-session-store.js"
   },
   "engines": {
