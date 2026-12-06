@@ -13,7 +13,7 @@ try {
 
 const express = require("express");
 const session = require("express-session");
-const SQLiteStore = require("connect-sqlite3")(session);
+const { createSessionStore } = require("./src/session-store");
 const helmet = require("helmet");
 const { DATA_DIR, UPLOAD_DIR } = require("./src/db");
 const auth = require("./src/auth");
@@ -22,6 +22,7 @@ const publicRoutes = require("./src/public-routes");
 const checkout = require("./src/checkout");
 
 const app = express();
+const { store: sessionStore, pool: sessionPool, kind: sessionStoreKind } = createSessionStore({ session });
 const PORT = Number(process.env.PORT || 3000);
 const PROD = process.env.NODE_ENV === "production";
 const HOST = process.env.HOST || (PROD ? "0.0.0.0" : "127.0.0.1");
@@ -51,7 +52,7 @@ app.use(express.json({ limit: "256kb" }));
 app.post("/webhooks/printful/:secret", checkout.handlePrintfulWebhook);
 app.use(session({
   name: "DarZ.sid", secret, resave: false, saveUninitialized: false,
-  store: new SQLiteStore({ db: "sessions.sqlite", dir: DATA_DIR }),
+  store: sessionStore,
   cookie: { httpOnly: true, sameSite: "lax", secure: PROD, maxAge: 1000 * 60 * 60 * 8 }
 }));
 
@@ -96,4 +97,21 @@ app.use((err, req, res, next) => {
 });
 
 auth.bootstrapOwnerFromEnv();
-app.listen(PORT, HOST, () => console.log(`DarZ website running at http://localhost:${PORT}`));
+const server = app.listen(PORT, HOST, () => {
+  console.log(`DarZ website running at http://localhost:${PORT}`);
+  console.log(`Session store: ${sessionStoreKind}`);
+});
+
+function shutdown(signal) {
+  console.log(`${signal} received; shutting down DarZ cleanly.`);
+  server.close(async () => {
+    if (sessionPool) {
+      try { await sessionPool.end(); }
+      catch (error) { console.error("Error closing PostgreSQL session pool:", error.message); }
+    }
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(1), 10000).unref();
+}
+process.once("SIGTERM", () => shutdown("SIGTERM"));
+process.once("SIGINT", () => shutdown("SIGINT"));
