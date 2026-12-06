@@ -159,4 +159,10 @@ CREATE INDEX IF NOT EXISTS orders_email_created_idx ON orders(email, created_at 
 CREATE INDEX IF NOT EXISTS orders_stripe_session_idx ON orders(stripe_session_id);
 CREATE INDEX IF NOT EXISTS orders_printful_id_idx ON orders(printful_order_id);
 
+CREATE TABLE IF NOT EXISTS darz_schema_migrations (
+  version INTEGER PRIMARY KEY,
+  applied_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+INSERT INTO darz_schema_migrations (version) VALUES (1) ON CONFLICT (version) DO NOTHING;
+
 COMMIT;
