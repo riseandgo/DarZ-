@@ -77,7 +77,7 @@ function handler(router, method, path) {
   assert.match(response.message, /archived/);
   assert.match(pool.calls.at(-1).sql, /is_archived=1/);
 
-  console.log("PostgreSQL admin content-route tests: 8 assertions passed, 0 failed");
+  console.log("PostgreSQL admin content-route tests: 12 assertions passed, 0 failed");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
