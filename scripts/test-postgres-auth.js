@@ -106,6 +106,7 @@ function findRoute(router, method, path) {
   await login(loginReq, res, error => { if (error) throw error; });
   assert.equal(response.message, "Signed in successfully.");
   assert.equal(response.user.role, "customer");
+  const customerId = response.user.id;
 
   let badLoginStatus = 0;
   await login(
@@ -117,12 +118,12 @@ function findRoute(router, method, path) {
 
   const me = findRoute(auth.router, "get", "/auth/me");
   let meResponse;
-  await me({ session: { user: { id: response.user.id } } }, { json(body) { meResponse = body; return this; } }, error => { if (error) throw error; });
+  await me({ session: { user: { id: customerId } } }, { json(body) { meResponse = body; return this; } }, error => { if (error) throw error; });
   assert.equal(meResponse.user.email, "customer@example.com");
 
   let deniedStatus = 0, deniedBody;
   await auth.requireOwner(
-    { session: { user: { id: response.user.id } } },
+    { session: { user: { id: customerId } } },
     { status(code) { deniedStatus = code; return this; }, json(body) { deniedBody = body; return this; } },
     error => { if (error) throw error; }
   );
