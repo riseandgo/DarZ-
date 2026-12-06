@@ -142,6 +142,7 @@ function createPostgresAdminCodeRoutes({ auth, pool, publicDir, protect = true }
         return bad(res, "This file changed after you opened it. Reload it before saving so you don't overwrite newer changes.", 409);
       }
       await client.query("INSERT INTO code_studio_revisions (path,content) VALUES ($1,$2)", [relativePath, current]);
+      await client.query("DELETE FROM code_studio_revisions WHERE path=$1 AND id NOT IN (SELECT id FROM code_studio_revisions WHERE path=$1 ORDER BY id DESC LIMIT 50)", [relativePath]);
       await client.query(`INSERT INTO code_studio_files (path,content,updated_at) VALUES ($1,$2,CURRENT_TIMESTAMP::text)
         ON CONFLICT(path) DO UPDATE SET content=EXCLUDED.content,updated_at=CURRENT_TIMESTAMP::text`,
       [relativePath, content]);
