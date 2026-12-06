@@ -14,6 +14,7 @@
     "test:postgres-auth": "node scripts/test-postgres-auth.js",
     "test:postgres-public-routes": "node scripts/test-postgres-public-routes.js",
     "test:postgres-admin-content": "node scripts/test-postgres-admin-content-routes.js",
+    "test:postgres-admin-ops": "node scripts/test-postgres-admin-ops-routes.js",
     "export:sqlite": "node scripts/export-sqlite.js",
     "test:postgres-import": "node scripts/test-postgres-import.js",
     "apply:postgres-schema": "node scripts/apply-postgres-schema.js",
