@@ -23,6 +23,7 @@ const { createSessionStore } = require("./src/session-store");
 const { createPostgresAuth, asyncRoute } = require("./src/postgres-auth");
 const { createPostgresPublicRoutes } = require("./src/postgres-public-routes");
 const { createPostgresAdminRoutes } = require("./src/postgres-admin-routes");
+const { createCodeOverrideMiddleware } = require("./src/postgres-admin-code-routes");
 const { createPostgresCheckout } = require("./src/postgres-checkout");
 
 const ROOT = __dirname;
@@ -75,7 +76,7 @@ app.use(helmet({
 const auth = createPostgresAuth(appPool);
 const publicRoutes = createPostgresPublicRoutes({ pool: appPool, auth });
 const adminRoutes = createPostgresAdminRoutes({
-  pool: appPool, auth, publicDir: PUBLIC_DIR, dataDir: DATA_DIR
+  pool: appPool, auth, publicDir: PUBLIC_DIR
 });
 const checkout = createPostgresCheckout({ pool: appPool, auth });
 
@@ -129,6 +130,7 @@ app.use("/admin", ownerPage, express.static(ADMIN_DIR, {
 }));
 
 app.use(express.static(PUBLIC_DIR, { extensions: ["html"], index: "index.html" }));
+app.use(createCodeOverrideMiddleware({ pool: appPool }));
 app.get("*", (req, res) => res.sendFile(path.join(PUBLIC_DIR, "index.html")));
 
 app.use((error, req, res, next) => {
