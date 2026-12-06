@@ -109,6 +109,10 @@ function shutdown(signal) {
       try { await sessionPool.end(); }
       catch (error) { console.error("Error closing PostgreSQL session pool:", error.message); }
     }
+    if (!sessionPool && typeof sessionStore.close === "function") {
+      try { sessionStore.close(); }
+      catch (error) { console.error("Error closing SQLite session store:", error.message); }
+    }
     process.exit(0);
   });
   setTimeout(() => process.exit(1), 10000).unref();
