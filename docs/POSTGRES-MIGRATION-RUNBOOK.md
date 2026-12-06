@@ -16,24 +16,11 @@ The exporter writes a private JSON file under `data/exports/`. It includes passw
 
 The `pg` driver and PostgreSQL session-store dependency are already declared in `package.json`. Do not reinstall them or edit the lockfile manually.
 
-Run the isolated code tests:
+Run the full existing application suite and the new PostgreSQL preparation suite:
 
 ```bash
-npm run check:postgres
+npm test
 npm run test:postgres
-npm run test:postgres-store
-npm run test:postgres-auth-store
-npm run test:postgres-auth
-npm run test:postgres-public-routes
-npm run test:postgres-admin-content
-npm run test:postgres-admin-ops
-npm run test:postgres-admin-code
-npm run test:postgres-printful
-npm run test:postgres-checkout
-npm run test:postgres-checkout-idempotency
-npm run test:postgres-routes
-npm run test:postgres-import
-npm run test:session-store
 ```
 
 These tests do not require a live PostgreSQL server. The auth, public-route, and admin-route suites use mocked PostgreSQL pools; they test query wiring and route behavior, not real-server compatibility. A separate real-PostgreSQL integration rehearsal is still required.
