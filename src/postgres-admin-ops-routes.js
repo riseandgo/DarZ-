@@ -4,7 +4,6 @@
 // enquiries, and settings. Files remain on the app's persistent upload volume.
 const express = require("express");
 const crypto = require("node:crypto");
-const fs = require("node:fs");
 const path = require("node:path");
 const sanitizeHtml = require("sanitize-html");
 const { asyncRoute } = require("./postgres-auth");
@@ -62,11 +61,9 @@ function cleanVisualContent(input) {
   return html.trim() ? { html } : null;
 }
 
-function createPostgresAdminOpsRoutes({ pool, auth, uploadDir, protect = true }) {
+function createPostgresAdminOpsRoutes({ pool, auth, protect = true }) {
   if (!pool || typeof pool.query !== "function" || typeof pool.connect !== "function") throw new TypeError("A PostgreSQL pool is required.");
   if (!auth || typeof auth.requireOwner !== "function") throw new TypeError("PostgreSQL owner middleware is required.");
-  if (!uploadDir) throw new TypeError("An upload directory is required.");
-  fs.mkdirSync(uploadDir, { recursive: true });
 
   const router = express.Router();
   if (protect) router.use(auth.requireOwner);
@@ -125,22 +122,20 @@ function createPostgresAdminOpsRoutes({ pool, auth, uploadDir, protect = true })
     let original = "image";
     try { original = decodeURIComponent(req.get("X-Filename") || "image"); } catch {}
     original = path.basename(original).replace(/[^\w.\- ]+/g, "_").slice(0, 100) || "image";
-    const filename = `${crypto.randomBytes(16).toString("hex")}.${kind.ext}`;
-    const absolute = path.join(uploadDir, filename);
-    fs.writeFileSync(absolute, buffer, { flag: "wx", mode: 0o600 });
-    try {
-      const result = await pool.query(
-        "INSERT INTO media (filename,original_name,mime,size) VALUES ($1,$2,$3,$4) RETURNING id",
-        [filename, original, kind.mime, buffer.length]
-      );
-      res.status(201).json({
-        media: { id: result.rows[0].id, url: `/uploads/${filename}`, name: original, size: buffer.length, usedBy: [] },
-        message: "Uploaded."
-      });
-    } catch (error) {
-      try { fs.unlinkSync(absolute); } catch {}
-      throw error;
+    const usedResult = await pool.query("SELECT COALESCE(SUM(size),0)::bigint AS used FROM media WHERE content IS NOT NULL");
+    const usedBytes = Number(usedResult.rows[0]?.used || 0);
+    if (usedBytes + buffer.length > 256 * 1024 * 1024) {
+      return bad(res, "DarZ's included media storage is full. Remove unused images before uploading more.", 507);
     }
+    const filename = `${crypto.randomBytes(16).toString("hex")}.${kind.ext}`;
+    const result = await pool.query(
+      "INSERT INTO media (filename,original_name,mime,size,content) VALUES ($1,$2,$3,$4,$5) RETURNING id",
+      [filename, original, kind.mime, buffer.length, buffer]
+    );
+    res.status(201).json({
+      media: { id: result.rows[0].id, url: `/uploads/${filename}`, name: original, size: buffer.length, usedBy: [] },
+      message: "Uploaded."
+    });
   }));
 
   router.delete("/media/:id", asyncRoute(async (req, res) => {
@@ -151,7 +146,6 @@ function createPostgresAdminOpsRoutes({ pool, auth, uploadDir, protect = true })
     const usedBy = await imageUsage(item.filename);
     if (usedBy.length) return bad(res, `This image is still used by: ${usedBy.join(", ")}. Remove it from there first.`, 409);
     await pool.query("DELETE FROM media WHERE id=$1", [item.id]);
-    try { fs.unlinkSync(path.join(uploadDir, item.filename)); } catch {}
     res.json({ message: "Image deleted." });
   }));
 
