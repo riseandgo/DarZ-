@@ -200,7 +200,7 @@ function createCodeOverrideMiddleware({ pool }) {
   if (!pool || typeof pool.query !== "function") throw new TypeError("A PostgreSQL pool is required.");
   return asyncRoute(async (req, res, next) => {
     if (!["GET", "HEAD"].includes(req.method)) return next();
-    let requestPath = String(req.path || "").replace(/^\/+/, "");
+    let requestPath = String(req.path || "").replace(/^\/+/, "").replace(/\/+$/, "");
     if (!requestPath) requestPath = "index.html";
     if (requestPath.includes("\\") || requestPath.split("/").some(part => part === ".." || part.startsWith("."))) return next();
     const candidates = path.extname(requestPath)
