@@ -16,7 +16,8 @@ async function main() {
   const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
   try {
     const pending = await pool.query("SELECT id,filename,size FROM media WHERE content IS NULL ORDER BY id");
-    let totalBytes = 0, copied = 0;
+    const existing = await pool.query("SELECT COALESCE(SUM(size),0)::bigint AS used FROM media WHERE content IS NOT NULL");
+    let totalBytes = Number(existing.rows[0]?.used || 0), copiedBytes = 0, copied = 0;
     for (const row of pending.rows) {
       const filename = String(row.filename || "");
       if (!/^[a-f0-9]{32}\.(png|jpg|gif|webp)$/i.test(filename)) {
@@ -38,6 +39,7 @@ async function main() {
       );
       if (result.rowCount) {
         totalBytes += bytes.length;
+        copiedBytes += bytes.length;
         copied++;
       }
     }
@@ -46,7 +48,7 @@ async function main() {
     const total = await pool.query("SELECT COALESCE(SUM(size),0)::bigint AS bytes FROM media");
     console.log("PostgreSQL media import completed.");
     console.log("Files copied in this run: " + copied);
-    console.log("Bytes copied in this run: " + totalBytes);
+    console.log("Bytes copied in this run: " + copiedBytes);
     console.log("Total stored media bytes: " + Number(total.rows[0].bytes || 0));
     console.log("All media rows have durable PostgreSQL file content.");
   } finally {
