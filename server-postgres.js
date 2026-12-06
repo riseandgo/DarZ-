@@ -27,10 +27,8 @@ const { createPostgresCheckout } = require("./src/postgres-checkout");
 
 const ROOT = __dirname;
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT, "data");
-const UPLOAD_DIR = process.env.UPLOAD_DIR ? path.resolve(process.env.UPLOAD_DIR) : path.join(DATA_DIR, "uploads");
 const PUBLIC_DIR = path.join(ROOT, "public");
 const ADMIN_DIR = path.join(ROOT, "admin");
-fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 const PROD = process.env.NODE_ENV === "production";
 if (PROD) {
@@ -77,7 +75,7 @@ app.use(helmet({
 const auth = createPostgresAuth(appPool);
 const publicRoutes = createPostgresPublicRoutes({ pool: appPool, auth });
 const adminRoutes = createPostgresAdminRoutes({
-  pool: appPool, auth, uploadDir: UPLOAD_DIR, publicDir: PUBLIC_DIR, dataDir: DATA_DIR
+  pool: appPool, auth, publicDir: PUBLIC_DIR, dataDir: DATA_DIR
 });
 const checkout = createPostgresCheckout({ pool: appPool, auth });
 
