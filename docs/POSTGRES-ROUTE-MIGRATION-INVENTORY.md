@@ -17,9 +17,9 @@ The current auth middleware is synchronous because it calls better-sqlite3. Post
 - `scripts/test-postgres-public-routes.js` covers published product visibility, Printful variant pricing, category filtering, product lookup, site settings, enquiries, and configuration writes; run with `npm run test:postgres-public-routes`.
 - `src/postgres-admin-content-routes.js` provides async PostgreSQL owner-only product/design and page-management routes, including publishing, unpublishing, duplication, built-in page archive/restore, image-library existence checks, and Printful variant counts.
 - `scripts/test-postgres-admin-content-routes.js` covers owner content route registration, product listing/creation, page creation, and safe archive behavior; run with `npm run test:postgres-admin-content`.
-- `src/postgres-admin-ops-routes.js` adds PostgreSQL dashboard counts, media upload/list/delete, visual editor draft/publish/history with transaction boundaries, customer management, enquiry management, and settings routes.
+- `src/postgres-admin-ops-routes.js` adds PostgreSQL dashboard counts, media upload/list/delete, visual editor draft/publish/history with transaction boundaries, customer management, enquiry management, and settings routes. New media bytes are stored in the PostgreSQL `media.content` BYTEA column (256 MB app cap), not container files.
 - `scripts/test-postgres-admin-ops-routes.js` covers image validation, visual HTML sanitization, owner user listing, enquiry updates, visual-edit transactions, and settings writes; run with `npm run test:postgres-admin-ops`.
-- `src/postgres-admin-code-routes.js` ports the filesystem-only Code Studio API to PostgreSQL owner middleware while retaining safe path validation, size limits, symlink checks, content hashes, atomic saves, and file backups.
+- `src/postgres-admin-code-routes.js` stores Code Studio overrides and revision history in PostgreSQL while retaining safe path validation, size limits, symlink checks, and content hashes. `createCodeOverrideMiddleware` serves saved overrides before the deployed public bundle.
 - `scripts/test-postgres-admin-code-routes.js` tests Code Studio listing, reading, safe paths, backup history, restore, and stale-write rejection; run with `npm run test:postgres-admin-code`.
 - `src/postgres-printful-routes.js` ports Printful status, synced products, import, refresh, mockup generation, and catalogue routes to PostgreSQL while keeping tokens server-side and using checked remote image hosts.
 - `src/postgres-admin-routes.js` composes the new admin modules behind one database-backed owner check, avoiding repeated role lookups.
@@ -37,9 +37,9 @@ The current auth middleware is synchronous because it calls better-sqlite3. Post
 - The existing `src/admin-routes.js` remains the active SQLite router and applies `router.use(requireOwner)` to the entire owner API.
 - `src/postgres-admin-content-routes.js` contains the PostgreSQL owner-only product and page CRUD/publish/archive routes.
 - `src/postgres-admin-ops-routes.js` contains the PostgreSQL operational routes for dashboard, media, visual edits, customers, enquiries, and settings.
-- The PostgreSQL admin modules are composed by `src/postgres-admin-routes.js`, but are not mounted in `server.js` yet.
+- The PostgreSQL admin modules are composed by `src/postgres-admin-routes.js` and mounted by the separate `server-postgres.js` runtime; the existing `server.js` still runs SQLite.
 - The old `src/admin-routes.js` remains active and still contains approximately 69 synchronous `db.prepare()` call sites, filesystem operations, and SQLite transactions.
-- The PostgreSQL replacements have mocked route coverage only. Printful has not yet been tested against the live Printful account, and media persistence has not been tested on the hosting filesystem.
+- The PostgreSQL replacements have mocked route coverage only. Printful has not yet been tested against the live Printful account, media blob import has not yet been rehearsed, and the composed runtime has not yet been tested against a real PostgreSQL server.
 
 ### `src/public-routes.js` and `src/postgres-public-routes.js`
 
@@ -67,7 +67,7 @@ The current auth middleware is synchronous because it calls better-sqlite3. Post
 1. Finish schema parity and data-export/import tooling.
 2. Integrate and test the new async auth module with the owner-only page gate and route-level identity lookups as one coherent change.
 3. Integrate the PostgreSQL public router and verify customer account/configuration/enquiry flows alongside the new async auth module.
-4. Integrate and live-test the PostgreSQL product/page, operations, Code Studio, and Printful admin routers, preserving owner-only access and transaction boundaries.
+4. Run the PostgreSQL route suites, migrate media bytes into `media.content`, and live-test product/page, operations, Code Studio, and Printful admin flows against real PostgreSQL.
 5. Integrate the PostgreSQL checkout/webhook module and test it against Stripe test mode, Printful, address verification, and real PostgreSQL concurrency/idempotency scenarios.
 6. Run the entire app against a disposable PostgreSQL database before importing production data.
 7. Only after all application paths pass, rehearse data import and plan hosting cutover.
