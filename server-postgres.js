@@ -153,6 +153,14 @@ async function verifyPostgresSchema() {
   const present = new Set(result.rows.map(row => row.table_name));
   const missing = required.filter(table => !present.has(table));
   if (missing.length) throw new Error("PostgreSQL schema is incomplete. Missing tables: " + missing.join(", "));
+  const mediaColumn = await appPool.query(
+    "SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='media' AND column_name='content'"
+  );
+  if (!mediaColumn.rows.length) throw new Error("PostgreSQL media.content is missing. Apply the updated baseline schema.");
+  const missingMedia = await appPool.query("SELECT COUNT(*)::int AS count FROM media WHERE content IS NULL");
+  if (Number(missingMedia.rows[0]?.count || 0)) {
+    throw new Error("Some imported media files are not stored in PostgreSQL yet. Run npm run import:media before startup.");
+  }
   const version = await appPool.query("SELECT version FROM darz_schema_migrations WHERE version=1");
   if (!version.rows.length) throw new Error("PostgreSQL baseline migration version 1 has not been applied.");
 }
