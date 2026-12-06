@@ -39,6 +39,9 @@ if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required for the
 if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) {
   throw new Error("Set SESSION_SECRET to a random value of at least 32 characters.");
 }
+if (PROD && !process.env.TRUST_PROXY) {
+  throw new Error("Set TRUST_PROXY=1 so secure session cookies work behind the hosting proxy.");
+}
 
 const appPool = new Pool({
   connectionString: process.env.DATABASE_URL,
@@ -55,7 +58,8 @@ const { store: sessionStore, kind: sessionStoreKind } = createSessionStore({
 
 const app = express();
 if (process.env.TRUST_PROXY) {
-  app.set("trust proxy", process.env.TRUST_PROXY === "true" ? 1 : process.env.TRUST_PROXY);
+  const trustProxy = process.env.TRUST_PROXY;
+  app.set("trust proxy", trustProxy === "true" ? 1 : (/^\\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy));
 }
 app.disable("x-powered-by");
 app.use(helmet({
