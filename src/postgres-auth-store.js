@@ -8,6 +8,11 @@ function createPostgresAuthStore(pool) {
     throw new TypeError("A PostgreSQL Pool with query() and connect() is required.");
   }
 
+  async function hasOwner() {
+    const result = await pool.query("SELECT 1 FROM users WHERE role = 'owner' LIMIT 1");
+    return result.rows.length > 0;
+  }
+
   async function findUserById(id) {
     const result = await pool.query(
       "SELECT id, name, email, role FROM users WHERE id = $1",
@@ -118,6 +123,7 @@ function createPostgresAuthStore(pool) {
   }
 
   return Object.freeze({
+    hasOwner,
     findUserById,
     findLoginUserByEmail,
     createCustomer,
