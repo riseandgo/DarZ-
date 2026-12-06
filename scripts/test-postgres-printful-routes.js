@@ -56,7 +56,7 @@ function handler(router, method, routePath) {
     assert.equal(status, 503);
     assert.match(response.error, /PRINTFUL_API_TOKEN/);
 
-    console.log("PostgreSQL Printful route tests: 13 assertions passed, 0 failed");
+    console.log("PostgreSQL Printful route tests: 15 assertions passed, 0 failed");
   } finally {
     if (previousToken === undefined) delete process.env.PRINTFUL_API_TOKEN;
     else process.env.PRINTFUL_API_TOKEN = previousToken;
