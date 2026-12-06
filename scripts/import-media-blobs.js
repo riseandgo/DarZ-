@@ -16,6 +16,7 @@ async function importMediaBlobs({ pool, uploadDir = DEFAULT_UPLOAD_DIR }) {
   const pending = await pool.query("SELECT id,filename,size FROM media WHERE content IS NULL ORDER BY id");
   const existing = await pool.query("SELECT COALESCE(SUM(size),0)::bigint AS used FROM media WHERE content IS NOT NULL");
   let totalBytes = Number(existing.rows[0]?.used || 0), copiedBytes = 0, copied = 0;
+  if (totalBytes > MAX_MEDIA_STORAGE_BYTES) throw new Error("DarZ media exceeds the 256 MB PostgreSQL media storage budget.");
   for (const row of pending.rows) {
     const filename = String(row.filename || "");
     if (!/^[a-f0-9]{32}\.(png|jpg|gif|webp)$/i.test(filename)) {
