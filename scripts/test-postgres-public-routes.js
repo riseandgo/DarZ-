@@ -71,7 +71,7 @@ function routeHandler(router, method, path) {
   assert.equal(response.product.slug, "darz-outback-tee");
   assert.deepEqual(pool.calls.at(-1).values, ["darz-outback-tee"]);
 
-  console.log("PostgreSQL public-route tests: 12 assertions passed, 0 failed");
+  console.log("PostgreSQL public-route tests: 14 assertions passed, 0 failed");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
