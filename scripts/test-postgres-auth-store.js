@@ -97,7 +97,7 @@ function fakePool({ owner = null, existing = null, insertError = null } = {}) {
   assert.equal(failed.calls.at(-1).sql, "ROLLBACK");
   assert.equal(failed.released, 1);
 
-  console.log("PostgreSQL auth-store tests: 20 assertions passed, 0 failed");
+  console.log("PostgreSQL auth-store tests: 22 assertions passed, 0 failed");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
