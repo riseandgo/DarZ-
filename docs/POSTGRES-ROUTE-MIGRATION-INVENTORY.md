@@ -12,7 +12,9 @@ The current auth middleware is synchronous because it calls better-sqlite3. Post
 - `src/postgres-store.js` provides an injected async query/transaction boundary.
 - `src/postgres-auth-store.js` provides async user lookup, owner existence checks, customer creation, race-safe first-owner creation, and non-destructive environment bootstrap.
 - `src/postgres-auth.js` provides an opt-in async Express auth router, session regeneration, scrypt password verification, rate limits, CSRF token endpoint, async auth/owner middleware, and environment owner bootstrap. It is not yet imported by `server.js`.
-- `scripts/test-postgres-auth.js` exercises password compatibility and the PostgreSQL Express registration/login/current-user handlers; run with `npm run test:postgres-auth`.
+- `scripts/test-postgres-auth.js` exercises password compatibility and the PostgreSQL Express registration/login/current-user/CSRF/owner middleware; run with `npm run test:postgres-auth`.
+- `src/postgres-public-routes.js` is an opt-in async PostgreSQL implementation of the public API, including published product/page reads, visual edits, settings, enquiries, and customer configurations. It uses the PostgreSQL auth module for user identity.
+- `scripts/test-postgres-public-routes.js` covers published product visibility, Printful variant pricing, category filtering, product lookup, site settings, enquiries, and configuration writes; run with `npm run test:postgres-public-routes`.
 - `scripts/test-postgres-auth-store.js` tests those auth-store behaviors without requiring a live database.
 - `src/session-store.js` uses PostgreSQL sessions when `DATABASE_URL` exists and a persistent SQLite session store locally.
 - PostgreSQL schema, SQLite export, and guarded import tooling exist, but have not been rehearsed against a real hosted database.
@@ -27,11 +29,12 @@ The current auth middleware is synchronous because it calls better-sqlite3. Post
 - Uses SQLite-specific behavior including `lastInsertRowid`, `INSERT OR IGNORE`, and better-sqlite3 transaction wrappers.
 - Every handler in this router must be converted to async PostgreSQL queries as a coherent unit. The Printful import and visual-edit transaction boundaries must be preserved.
 
-### `src/public-routes.js`
+### `src/public-routes.js` and `src/postgres-public-routes.js`
 
-- Uses `currentUser(req)` when saving an enquiry and applies `requireAuth` to configuration saving.
-- Contains synchronous product, page, media, and enquiry queries.
-- Must be migrated together with async auth middleware; otherwise current-user lookup and protected configuration writes will have incompatible return types.
+- The existing `src/public-routes.js` remains the active SQLite router.
+- `src/postgres-public-routes.js` now provides an async PostgreSQL replacement for public products, pages, site settings, published visual edits, enquiries, and customer configurations.
+- The PostgreSQL version uses parameterized queries and async user identity lookups; it preserves published-only visibility and the DarZ Wear Printful variant retail-price behavior.
+- It is not wired into `server.js` yet; it must switch at the same time as admin and checkout routes so all user IDs refer to one database.
 
 ### `src/checkout.js`
 
@@ -54,7 +57,7 @@ The current auth middleware is synchronous because it calls better-sqlite3. Post
 
 1. Finish schema parity and data-export/import tooling.
 2. Integrate and test the new async auth module with the owner-only page gate and route-level identity lookups as one coherent change.
-3. Migrate public routes and verify customer account/configuration/enquiry flows.
+3. Integrate the PostgreSQL public router and verify customer account/configuration/enquiry flows alongside the new async auth module.
 4. Migrate admin routes in logical groups, preserving transactions and owner-only access.
 5. Migrate checkout and webhooks with PostgreSQL integration tests for concurrency and idempotency.
 6. Run the entire app against a disposable PostgreSQL database before importing production data.
