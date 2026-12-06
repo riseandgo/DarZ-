@@ -66,7 +66,7 @@ function handler(router, method, routePath) {
     );
     assert.equal(staleStatus, 409);
 
-    console.log("PostgreSQL Code Studio route tests: 11 assertions passed, 0 failed");
+    console.log("PostgreSQL Code Studio route tests: 15 assertions passed, 0 failed");
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
