@@ -38,7 +38,7 @@ function createSessionStore({
     connectionTimeoutMillis: 5000
   });
 
-  pool.on?.("error", error => {
+  if (!suppliedPool) pool.on?.("error", error => {
     console.error("Unexpected PostgreSQL session-pool error:", error.message);
   });
 
