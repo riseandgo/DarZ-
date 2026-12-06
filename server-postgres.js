@@ -4,7 +4,6 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
-const crypto = require("node:crypto");
 
 // Local development convenience; real environment variables always win.
 try {
@@ -21,7 +20,7 @@ const session = require("express-session");
 const helmet = require("helmet");
 const { Pool } = require("pg");
 const { createSessionStore } = require("./src/session-store");
-const { createPostgresAuth } = require("./src/postgres-auth");
+const { createPostgresAuth, asyncRoute } = require("./src/postgres-auth");
 const { createPostgresPublicRoutes } = require("./src/postgres-public-routes");
 const { createPostgresAdminRoutes } = require("./src/postgres-admin-routes");
 const { createPostgresCheckout } = require("./src/postgres-checkout");
@@ -98,7 +97,7 @@ app.use("/uploads", express.static(UPLOAD_DIR, {
   setHeaders: response => response.setHeader("Content-Disposition", "inline")
 }));
 
-const ownerPage = auth.asyncRoute(async (req, res, next) => {
+const ownerPage = asyncRoute(async (req, res, next) => {
   res.set("Cache-Control", "no-store, private");
   res.vary("Cookie");
   const user = await auth.currentUser(req);
