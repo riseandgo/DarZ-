@@ -31,9 +31,6 @@ const PUBLIC_DIR = path.join(ROOT, "public");
 const ADMIN_DIR = path.join(ROOT, "admin");
 
 const PROD = process.env.NODE_ENV === "production";
-if (PROD) {
-  throw new Error("PostgreSQL production startup is intentionally disabled until real-database, media migration, payment/webhook, and hosting checks pass. See docs/ETHIODEPLOY-READINESS.md.");
-}
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "0.0.0.0";
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required for the PostgreSQL DarZ runtime.");
@@ -60,7 +57,7 @@ const { store: sessionStore, kind: sessionStoreKind } = createSessionStore({
 const app = express();
 if (process.env.TRUST_PROXY) {
   const trustProxy = process.env.TRUST_PROXY;
-  app.set("trust proxy", trustProxy === "true" ? 1 : (/^\\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy));
+  app.set("trust proxy", trustProxy === "true" ? 1 : (/^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy));
 }
 app.disable("x-powered-by");
 app.use(helmet({

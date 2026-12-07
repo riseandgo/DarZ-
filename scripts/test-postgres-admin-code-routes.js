@@ -24,7 +24,7 @@ function fakePool() {
         return { rows: [...files.entries()].map(([filePath, content]) => ({ path: filePath, content })) };
       }
       if (sql.startsWith("SELECT id,octet_length(content)::int AS size,created_at FROM code_studio_revisions")) {
-        return { rows: revisions.filter(item => item.path === values[0]).slice(-30).reverse().map(item => ({ id: item.id, size: Buffer.byteLength(item.content), created_at: "2026-12-06" })) };
+        return { rows: revisions.filter(item => item.path === values[0]).slice(-10).reverse().map(item => ({ id: item.id, size: Buffer.byteLength(item.content), created_at: "2026-12-06" })) };
       }
       if (sql.startsWith("SELECT path,content FROM code_studio_revisions")) {
         return { rows: revisions.filter(item => String(item.id) === String(values[0])).map(item => ({ path: item.path, content: item.content })) };
@@ -40,6 +40,14 @@ function fakePool() {
           }
           if (sql.startsWith("INSERT INTO code_studio_revisions")) {
             revisions.push({ id: nextRevision++, path: values[0], content: values[1] });
+            return { rows: [] };
+          }
+          if (sql.startsWith("DELETE FROM code_studio_revisions")) {
+            const matching = revisions.filter(item => item.path === values[0]);
+            const keep = new Set(matching.slice(-10).map(item => item.id));
+            for (let i = revisions.length - 1; i >= 0; i--) {
+              if (revisions[i].path === values[0] && !keep.has(revisions[i].id)) revisions.splice(i, 1);
+            }
             return { rows: [] };
           }
           if (sql.startsWith("INSERT INTO code_studio_files")) {
@@ -117,6 +125,16 @@ function handler(router, method, routePath) {
     assert.equal(pool.files.get("index.html"), "<h1>Original</h1>");
     assert.equal(response.content, "<h1>Original</h1>");
 
+    for (let i = 0; i < 12; i++) {
+      await restore(
+        { params: { id: backupId } },
+        { json(body) { response = body; return this; }, status(code) { this.code = code; return this; } },
+        error => { if (error) throw error; }
+      );
+    }
+    assert.ok(pool.revisions.filter(item => item.path === "index.html").length <= 10,
+      "Restore must retain no more than 10 revisions.");
+
     let staleStatus = 0;
     await save(
       { body: { path: "index.html", content: "bad overwrite", expectedHash: "stale" } },
@@ -125,7 +143,7 @@ function handler(router, method, routePath) {
     );
     assert.equal(staleStatus, 409);
 
-    console.log("PostgreSQL Code Studio route tests: 18 assertions passed, 0 failed");
+    console.log("PostgreSQL Code Studio route tests: 19 assertions passed, 0 failed");
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

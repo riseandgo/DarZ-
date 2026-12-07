@@ -143,7 +143,6 @@ function createPostgresAdminCodeRoutes({ auth, pool, publicDir, protect = true }
       }
       await client.query("INSERT INTO code_studio_revisions (path,content) VALUES ($1,$2)", [relativePath, current]);
       await client.query("DELETE FROM code_studio_revisions WHERE path=$1 AND id NOT IN (SELECT id FROM code_studio_revisions WHERE path=$1 ORDER BY id DESC LIMIT 10)", [relativePath]);
-      await client.query("DELETE FROM code_studio_revisions WHERE path=$1 AND id NOT IN (SELECT id FROM code_studio_revisions WHERE path=$1 ORDER BY id DESC LIMIT 10)", [relativePath]);
       await client.query(`INSERT INTO code_studio_files (path,content,updated_at) VALUES ($1,$2,CURRENT_TIMESTAMP::text)
         ON CONFLICT(path) DO UPDATE SET content=EXCLUDED.content,updated_at=CURRENT_TIMESTAMP::text`,
       [relativePath, content]);
@@ -182,6 +181,7 @@ function createPostgresAdminCodeRoutes({ auth, pool, publicDir, protect = true }
       const currentResult = await client.query("SELECT content FROM code_studio_files WHERE path=$1 FOR UPDATE", [relativePath]);
       const current = currentResult.rows[0] ? currentResult.rows[0].content : fs.readFileSync(file.absolute, "utf8");
       await client.query("INSERT INTO code_studio_revisions (path,content) VALUES ($1,$2)", [relativePath, current]);
+      await client.query("DELETE FROM code_studio_revisions WHERE path=$1 AND id NOT IN (SELECT id FROM code_studio_revisions WHERE path=$1 ORDER BY id DESC LIMIT 10)", [relativePath]);
       await client.query(`INSERT INTO code_studio_files (path,content,updated_at) VALUES ($1,$2,CURRENT_TIMESTAMP::text)
         ON CONFLICT(path) DO UPDATE SET content=EXCLUDED.content,updated_at=CURRENT_TIMESTAMP::text`,
       [relativePath, backup.content]);
